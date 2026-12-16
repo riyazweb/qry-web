@@ -1,5 +1,13 @@
 const BASE_URL = "https://qryboard.vercel.app/";
 const frame = document.getElementById("qry-frame");
+const zoomBtn = document.getElementById("zoom-btn");
+let zoomedOut = true;
+
+zoomBtn.addEventListener("click", () => {
+  zoomedOut = !zoomedOut;
+  frame.classList.toggle("zoom-100", !zoomedOut);
+  zoomBtn.textContent = zoomedOut ? "Zoom: Fit" : "Zoom: 100%";
+});
 
 document.getElementById("reload-btn").addEventListener("click", () => {
   frame.src = BASE_URL;

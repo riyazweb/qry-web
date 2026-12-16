@@ -6,8 +6,8 @@
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     html, body {
-      width: 420px;
-      height: 600px;
+      width: 800px;
+      height: 580px;
       margin: 0;
       padding: 0;
       overflow: hidden;
@@ -17,14 +17,14 @@
       flex-direction: column;
     }
     .topbar {
-      height: 40px;
-      padding: 0 10px;
+      height: 36px;
+      padding: 0 12px;
       border-bottom: 1px solid #E5E5E5;
       background: #FFFFFF;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      gap: 8px;
       flex-shrink: 0;
     }
     .brand {
@@ -36,17 +36,17 @@
       color: #0A0A0A;
     }
     .brand img {
-      width: 22px;
-      height: 22px;
+      width: 20px;
+      height: 20px;
       border-radius: 999px;
     }
     .actions {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
     }
     .btn {
-      height: 28px;
+      height: 26px;
       padding: 0 9px;
       border-radius: 6px;
       border: 1px solid #E5E5E5;
@@ -69,12 +69,29 @@
       background: #2518BC;
       color: #FFFFFF;
     }
-    iframe {
+    .viewport {
+      position: relative;
       flex: 1;
       width: 100%;
-      height: 100%;
+      overflow: hidden;
+      background: #FFFFFF;
+    }
+    /* Zoomed-out desktop viewport (800 / 0.76 ≈ 1052px wide) so both columns + nav fit completely in landscape */
+    iframe {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 131.58%;
+      height: 131.58%;
+      transform: scale(0.76);
+      transform-origin: top left;
       border: none;
       background: #FFFFFF;
+    }
+    iframe.zoom-100 {
+      width: 100%;
+      height: 100%;
+      transform: none;
     }
   </style>
 </head>
@@ -85,18 +102,21 @@
       <span>QryBoard</span>
     </div>
     <div class="actions">
+      <button id="zoom-btn" class="btn" title="Toggle zoom (Fit / 100%)">Zoom: Fit</button>
       <button id="send-tab-btn" class="btn" title="Send active tab URL">Tab URL</button>
       <button id="sidepanel-btn" class="btn btn-primary" title="Pin to Chrome Side Panel">Side Panel</button>
       <button id="reload-btn" class="btn" title="Reload">↻</button>
       <button id="open-tab-btn" class="btn" title="Open in full tab">↗</button>
     </div>
   </div>
-  <iframe
-    id="qry-frame"
-    src="https://qryboard.vercel.app/"
-    allow="clipboard-read; clipboard-write"
-    title="QryBoard Web"
-  ></iframe>
+  <div class="viewport">
+    <iframe
+      id="qry-frame"
+      src="https://qryboard.vercel.app/"
+      allow="clipboard-read; clipboard-write"
+      title="QryBoard Web"
+    ></iframe>
+  </div>
   <script src="popup.js"></script>
 </body>
 </html>
