@@ -13,10 +13,6 @@ const nextConfig: NextConfig = {
             key: "Permissions-Policy",
             value: "clipboard-read=(*), clipboard-write=(*)",
           },
-          {
-            key: "Content-Security-Policy",
-            value: "frame-ancestors *;",
-          },
         ],
       },
     ];
