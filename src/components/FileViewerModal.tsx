@@ -7,7 +7,7 @@ import {
   Copy,
   Download,
   FileText,
-  Image as ImageIcon,
+  RefreshCw,
   X,
   ZoomIn,
   ZoomOut,
@@ -24,178 +24,169 @@ export interface ViewableFile {
 interface FileViewerModalProps {
   file: ViewableFile | null;
   onClose: () => void;
-  onConvertPdfToImages?: (file: ViewableFile) => void;
-  onCopySuccess?: (msg: string) => void;
+  onConvert?: (file: ViewableFile) => void;
+  onNotify?: (message: string, tone?: "success" | "error" | "info") => void;
 }
 
-function isPdf(mime: string, name: string): boolean {
-  return mime === "application/pdf" || /\.pdf$/i.test(name);
-}
-
-function isImage(mime: string, name: string): boolean {
+function isPdf(file: ViewableFile): boolean {
   return (
-    mime.startsWith("image/") ||
-    /\.(jpg|jpeg|png|gif|bmp|webp|svg|avif)$/i.test(name)
+    file.mimeType.toLowerCase() === "application/pdf" ||
+    file.filename.toLowerCase().endsWith(".pdf")
   );
 }
 
-function isVideo(mime: string, name: string): boolean {
-  return mime.startsWith("video/") || /\.(mp4|webm|mov|m4v|ogg)$/i.test(name);
-}
-
-function isAudio(mime: string, name: string): boolean {
-  return mime.startsWith("audio/") || /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(name);
-}
-
-function isTextLike(mime: string, name: string): boolean {
+function isImage(file: ViewableFile): boolean {
   return (
-    mime.startsWith("text/") ||
-    mime === "application/json" ||
-    mime === "application/xml" ||
-    mime === "application/javascript" ||
-    /\.(txt|md|json|csv|js|ts|tsx|jsx|py|html|css|xml|yml|yaml|log|env|sh|sql)$/i.test(
-      name
+    file.mimeType.toLowerCase().startsWith("image/") ||
+    /\.(png|jpe?g|webp|gif|bmp|ico|svg|avif)$/i.test(file.filename)
+  );
+}
+
+function isVideo(file: ViewableFile): boolean {
+  return (
+    file.mimeType.toLowerCase().startsWith("video/") ||
+    /\.(mp4|webm|mov|ogg)$/i.test(file.filename)
+  );
+}
+
+function isAudio(file: ViewableFile): boolean {
+  return (
+    file.mimeType.toLowerCase().startsWith("audio/") ||
+    /\.(mp3|wav|ogg|m4a|flac)$/i.test(file.filename)
+  );
+}
+
+function isTextLike(file: ViewableFile): boolean {
+  const m = file.mimeType.toLowerCase();
+  return (
+    m.startsWith("text/") ||
+    m === "application/json" ||
+    m === "application/xml" ||
+    /\.(txt|md|markdown|json|csv|xml|html|htm|log|js|ts|tsx|jsx|py|kt|java|css|yml|yaml)$/i.test(
+      file.filename
     )
-  );
-}
-
-export function canPreviewInApp(mime?: string, name?: string): boolean {
-  const m = (mime || "").toLowerCase();
-  const n = name || "";
-  return (
-    isPdf(m, n) ||
-    isImage(m, n) ||
-    isVideo(m, n) ||
-    isAudio(m, n) ||
-    isTextLike(m, n)
   );
 }
 
 export function FileViewerModal({
   file,
   onClose,
-  onConvertPdfToImages,
-  onCopySuccess,
+  onConvert,
+  onNotify,
 }: FileViewerModalProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [pdfDoc, setPdfDoc] = useState<{
     numPages: number;
-    getPage: (n: number) => Promise<{
-      getViewport: (opts: { scale: number }) => { width: number; height: number };
-      render: (params: {
-        canvas: HTMLCanvasElement;
-        viewport: { width: number; height: number };
-      }) => { promise: Promise<void> };
-    }>;
+    getPage: (n: number) => Promise<unknown>;
   } | null>(null);
-  const [pageNum, setPageNum] = useState(1);
-  const [totalPages, setTotalPages] = useState(0);
-  const [scale, setScale] = useState(1.3);
+  const [pageNumber, setPageNumber] = useState(1);
+  const [numPages, setNumPages] = useState(0);
+  const [zoom, setZoom] = useState(1.25);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [textContent, setTextContent] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!file) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [file, onClose]);
+  }, [onClose]);
 
   useEffect(() => {
-    if (!file) {
-      setPdfDoc(null);
-      setTextContent(null);
-      setError(null);
-      return;
-    }
+    if (!file) return;
+    let cancelled = false;
+    setPdfDoc(null);
+    setPageNumber(1);
+    setNumPages(0);
+    setTextContent(null);
+    setErrorMsg(null);
 
-    const mime = (file.mimeType || "").toLowerCase();
-    const name = file.filename;
-
-    if (isPdf(mime, name)) {
-      let cancelled = false;
+    if (isPdf(file)) {
       setLoading(true);
-      setError(null);
-      setPageNum(1);
-      setScale(1.25);
-
       (async () => {
         try {
-          const pdfjs = await import("pdfjs-dist");
-          pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
           const res = await fetch(file.url);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const bytes = new Uint8Array(await res.arrayBuffer());
-          const loadingTask = pdfjs.getDocument({ data: bytes });
-          const doc = await loadingTask.promise;
+          const pdfjs = await import("pdfjs-dist");
+          pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+          const loaded = await pdfjs.getDocument({ data: bytes }).promise;
           if (cancelled) return;
-          setPdfDoc(doc as unknown as typeof pdfDoc);
-          setTotalPages(doc.numPages);
+          setPdfDoc(
+            loaded as unknown as {
+              numPages: number;
+              getPage: (n: number) => Promise<unknown>;
+            }
+          );
+          setNumPages(loaded.numPages);
+          setPageNumber(1);
         } catch (err) {
           if (!cancelled) {
-            setError(
-              err instanceof Error ? err.message : "Failed to load PDF."
+            setErrorMsg(
+              err instanceof Error ? err.message : "Failed to open PDF."
             );
           }
         } finally {
           if (!cancelled) setLoading(false);
         }
       })();
-
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    if (isTextLike(mime, name)) {
-      let cancelled = false;
+    } else if (isTextLike(file)) {
       setLoading(true);
-      setError(null);
-      setTextContent(null);
-      fetch(file.url)
-        .then(async (r) => {
-          if (!r.ok) throw new Error(`HTTP ${r.status}`);
-          return r.text();
-        })
-        .then((txt) => {
+      (async () => {
+        try {
+          const res = await fetch(file.url);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const txt = await res.text();
           if (!cancelled) setTextContent(txt);
-        })
-        .catch((err) => {
+        } catch (err) {
           if (!cancelled) {
-            setError(
-              err instanceof Error ? err.message : "Failed to load file."
+            setErrorMsg(
+              err instanceof Error ? err.message : "Failed to load text file."
             );
           }
-        })
-        .finally(() => {
+        } finally {
           if (!cancelled) setLoading(false);
-        });
-      return () => {
-        cancelled = true;
-      };
+        }
+      })();
     }
+
+    return () => {
+      cancelled = true;
+    };
   }, [file]);
 
-  // Render active PDF page onto canvas
   useEffect(() => {
     if (!pdfDoc || !canvasRef.current) return;
     let cancelled = false;
 
     (async () => {
       try {
-        const page = await pdfDoc.getPage(pageNum);
+        const page = (await pdfDoc.getPage(pageNumber)) as {
+          getViewport: (opts: { scale: number }) => {
+            width: number;
+            height: number;
+          };
+          render: (opts: {
+            canvas: HTMLCanvasElement;
+            viewport: unknown;
+          }) => { promise: Promise<void> };
+        };
         if (cancelled || !canvasRef.current) return;
-        const viewport = page.getViewport({ scale });
+        const viewport = page.getViewport({ scale: zoom });
         const canvas = canvasRef.current;
-        canvas.width = Math.floor(viewport.width);
-        canvas.height = Math.floor(viewport.height);
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
         await page.render({ canvas, viewport }).promise;
       } catch (err) {
         if (!cancelled) {
-          setError(
+          setErrorMsg(
             err instanceof Error ? err.message : "Failed to render PDF page."
           );
         }
@@ -205,49 +196,86 @@ export function FileViewerModal({
     return () => {
       cancelled = true;
     };
-  }, [pdfDoc, pageNum, scale]);
+  }, [pdfDoc, pageNumber, zoom]);
 
   if (!file) return null;
 
-  const mime = (file.mimeType || "").toLowerCase();
-  const name = file.filename;
-  const pdfMode = isPdf(mime, name);
-  const imageMode = isImage(mime, name);
-  const videoMode = isVideo(mime, name);
-  const audioMode = isAudio(mime, name);
-  const textMode = isTextLike(mime, name);
+  const pdfMode = isPdf(file);
+  const imgMode = isImage(file);
+  const videoMode = isVideo(file);
+  const audioMode = isAudio(file);
+  const textMode = isTextLike(file);
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`File viewer: ${file.filename}`}
+      aria-labelledby="file-viewer-title"
       onClick={onClose}
-      className="fixed inset-0 z-[110] bg-black/65 flex items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-3 sm:p-5"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-fade-slide bg-white dark:bg-[#171717] border border-[#DEDCFF] dark:border-[#262626] rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl"
+        className="animate-fade-slide bg-white dark:bg-[#171717] border border-[#E5E5E5] dark:border-[#262626] rounded-lg w-full max-w-4xl max-h-[90vh] flex flex-col shadow-xl overflow-hidden"
       >
-        {/* Modal Header */}
+        {/* Viewer Header */}
         <div className="px-4 py-3 border-b border-[#E5E5E5] dark:border-[#262626] flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="min-w-0 flex items-center gap-2">
             <FileText className="w-4 h-4 text-[#3122DD] dark:text-[#A5B4FC] shrink-0" />
-            <span className="font-mono text-[13px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED] truncate">
+            <h3
+              id="file-viewer-title"
+              className="font-mono text-[13px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED] truncate"
+            >
               {file.filename}
+            </h3>
+            <span className="hidden sm:inline font-mono text-[11px] px-1.5 py-0.5 rounded border border-[#E5E5E5] dark:border-[#262626] text-[#525252] dark:text-[#A3A3A3]">
+              {file.mimeType}
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {pdfMode && onConvertPdfToImages && (
-              <button
-                type="button"
-                onClick={() => onConvertPdfToImages(file)}
-                className="px-3 min-h-[34px] rounded-xl border border-[#DEDCFF] dark:border-[#262626] bg-[#F5F5FF] dark:bg-[#0A0A0A] text-[#3122DD] dark:text-[#A5B4FC] text-[12px] font-semibold inline-flex items-center gap-1.5 hover:border-[#3122DD] transition-colors"
-              >
-                <ImageIcon className="w-3.5 h-3.5" />
-                PDF → Images
-              </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {pdfMode && numPages > 0 && (
+              <div className="flex items-center gap-1 mr-1 border border-[#E5E5E5] dark:border-[#262626] rounded-md px-1 bg-[#FAFAFA] dark:bg-[#0A0A0A]">
+                <button
+                  type="button"
+                  disabled={pageNumber <= 1}
+                  onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
+                  aria-label="Previous page"
+                  className="w-8 h-8 inline-flex items-center justify-center text-[#0A0A0A] dark:text-[#EDEDED] disabled:opacity-40"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="font-mono tabular-nums text-[12px] px-1 text-[#525252] dark:text-[#A3A3A3]">
+                  {pageNumber}/{numPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={pageNumber >= numPages}
+                  onClick={() =>
+                    setPageNumber((p) => Math.min(numPages, p + 1))
+                  }
+                  aria-label="Next page"
+                  className="w-8 h-8 inline-flex items-center justify-center text-[#0A0A0A] dark:text-[#EDEDED] disabled:opacity-40"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.25).toFixed(2)))}
+                  aria-label="Zoom out"
+                  className="w-8 h-8 inline-flex items-center justify-center text-[#525252] dark:text-[#A3A3A3]"
+                >
+                  <ZoomOut className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => Math.min(2.5, +(z + 0.25).toFixed(2)))}
+                  aria-label="Zoom in"
+                  className="w-8 h-8 inline-flex items-center justify-center text-[#525252] dark:text-[#A3A3A3]"
+                >
+                  <ZoomIn className="w-3.5 h-3.5" />
+                </button>
+              </div>
             )}
 
             {textMode && textContent !== null && (
@@ -255,19 +283,30 @@ export function FileViewerModal({
                 type="button"
                 onClick={async () => {
                   await navigator.clipboard.writeText(textContent);
-                  onCopySuccess?.("Copied file text.");
+                  onNotify?.("Copied file text.", "success");
                 }}
-                className="px-3 min-h-[34px] rounded-xl border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] text-[12px] font-medium text-[#0A0A0A] dark:text-[#EDEDED] inline-flex items-center gap-1.5"
+                className="inline-flex items-center gap-1 px-2.5 min-h-[34px] rounded-md border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] text-[12px] font-medium text-[#0A0A0A] dark:text-[#EDEDED]"
               >
                 <Copy className="w-3.5 h-3.5" />
-                Copy Text
+                Copy
+              </button>
+            )}
+
+            {onConvert && (
+              <button
+                type="button"
+                onClick={() => onConvert(file)}
+                className="inline-flex items-center gap-1 px-2.5 min-h-[34px] rounded-md border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] hover:border-[#3122DD] text-[12px] font-medium text-[#3122DD] dark:text-[#A5B4FC]"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Convert
               </button>
             )}
 
             <a
               href={file.downloadUrl}
               download={file.filename}
-              className="px-3 min-h-[34px] rounded-xl bg-[#3122DD] hover:bg-[#2518BC] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 transition-colors"
+              className="inline-flex items-center gap-1 px-3 min-h-[34px] rounded-md bg-[#3122DD] hover:bg-[#2518BC] text-white text-[12px] font-semibold transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
               Download
@@ -275,130 +314,74 @@ export function FileViewerModal({
 
             <button
               type="button"
-              aria-label="Close file viewer"
               onClick={onClose}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-xl text-[#525252] dark:text-[#A3A3A3] hover:bg-[#FAFAFA] dark:hover:bg-[#262626]"
+              aria-label="Close file viewer"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-md text-[#525252] dark:text-[#A3A3A3] hover:bg-[#FAFAFA] dark:hover:bg-[#262626]"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* PDF Controls Bar */}
-        {pdfMode && totalPages > 0 && (
-          <div className="px-4 py-2 border-b border-[#E5E5E5] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#111111] flex items-center justify-between gap-2 text-[12px]">
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={pageNum <= 1}
-                onClick={() => setPageNum((p) => Math.max(1, p - 1))}
-                aria-label="Previous page"
-                className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#171717] disabled:opacity-40"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="font-mono tabular-nums px-2 text-[#0A0A0A] dark:text-[#EDEDED]">
-                Page {pageNum} / {totalPages}
-              </span>
-              <button
-                type="button"
-                disabled={pageNum >= totalPages}
-                onClick={() => setPageNum((p) => Math.min(totalPages, p + 1))}
-                aria-label="Next page"
-                className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#171717] disabled:opacity-40"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setScale((s) => Math.max(0.6, +(s - 0.2).toFixed(2)))}
-                aria-label="Zoom out"
-                className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#171717]"
-              >
-                <ZoomOut className="w-4 h-4" />
-              </button>
-              <span className="font-mono tabular-nums w-12 text-center text-[#525252] dark:text-[#A3A3A3]">
-                {Math.round(scale * 100)}%
-              </span>
-              <button
-                type="button"
-                onClick={() => setScale((s) => Math.min(2.6, +(s + 0.2).toFixed(2)))}
-                aria-label="Zoom in"
-                className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#171717]"
-              >
-                <ZoomIn className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
-
         {/* Viewer Body */}
-        <div className="flex-1 overflow-auto p-4 bg-[#F5F5FF]/60 dark:bg-[#0A0A0A] flex items-center justify-center min-h-[260px]">
+        <div className="flex-1 overflow-auto p-4 bg-[#FAFAFA] dark:bg-[#0A0A0A] flex items-center justify-center min-h-[300px]">
           {loading ? (
-            <div className="text-[13px] text-[#525252] dark:text-[#A3A3A3]">
-              Loading preview…
-            </div>
-          ) : error ? (
+            <p className="text-[13px] text-[#525252] dark:text-[#A3A3A3]">
+              Loading file preview…
+            </p>
+          ) : errorMsg ? (
             <div className="text-center space-y-2">
               <p className="text-[13px] text-red-600 dark:text-red-400">
-                Could not render preview ({error}).
+                {errorMsg}
               </p>
               <a
                 href={file.downloadUrl}
                 download={file.filename}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#3122DD] text-white text-[13px] font-semibold"
+                className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-md bg-[#3122DD] text-white text-[12px] font-semibold"
               >
-                <Download className="w-4 h-4" />
-                Download File
+                <Download className="w-3.5 h-3.5" />
+                Download Instead
               </a>
             </div>
           ) : pdfMode ? (
-            <div className="overflow-auto max-w-full">
+            <div className="overflow-auto max-w-full max-h-full p-2">
               <canvas
                 ref={canvasRef}
-                className="mx-auto rounded-lg shadow-sm border border-[#E5E5E5] dark:border-[#262626] bg-white"
+                className="mx-auto border border-[#E5E5E5] dark:border-[#262626] bg-white shadow-sm"
               />
             </div>
-          ) : imageMode ? (
+          ) : imgMode ? (
             <img
               src={file.url}
               alt={file.filename}
-              className="max-h-[72vh] w-auto rounded-xl object-contain"
+              className="max-h-[72vh] w-auto object-contain rounded-md"
             />
           ) : videoMode ? (
             <video
               src={file.url}
               controls
-              className="max-h-[70vh] w-full rounded-xl bg-black"
+              className="max-h-[70vh] w-full max-w-2xl rounded-md bg-black"
             />
           ) : audioMode ? (
-            <div className="w-full max-w-md p-5 rounded-xl border border-[#DEDCFF] dark:border-[#262626] bg-white dark:bg-[#171717] space-y-3 text-center">
-              <p className="font-mono text-[13px] font-medium">
+            <div className="w-full max-w-md p-6 rounded-lg border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#171717] text-center space-y-3">
+              <p className="font-mono text-[13px] font-medium text-[#0A0A0A] dark:text-[#EDEDED]">
                 {file.filename}
               </p>
               <audio src={file.url} controls className="w-full" />
             </div>
           ) : textMode && textContent !== null ? (
-            <pre className="w-full h-full max-h-[70vh] overflow-auto p-4 rounded-xl border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#171717] font-mono text-[13px] text-[#0A0A0A] dark:text-[#EDEDED] whitespace-pre-wrap break-words self-start">
+            <pre className="w-full h-full max-h-[70vh] overflow-auto p-4 rounded-md border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#171717] font-mono text-[13px] text-[#0A0A0A] dark:text-[#EDEDED] whitespace-pre-wrap break-words">
               {textContent}
             </pre>
           ) : (
-            <div className="text-center space-y-3">
-              <FileText className="w-10 h-10 text-[#3122DD] dark:text-[#A5B4FC] mx-auto" />
+            <div className="text-center space-y-2 max-w-sm">
+              <FileText className="w-8 h-8 text-[#525252] dark:text-[#A3A3A3] mx-auto" />
               <p className="text-[14px] font-medium text-[#0A0A0A] dark:text-[#EDEDED]">
-                No inline preview for {file.mimeType}
+                Preview unavailable for {file.mimeType}
               </p>
-              <a
-                href={file.downloadUrl}
-                download={file.filename}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#3122DD] text-white text-[13px] font-semibold"
-              >
-                <Download className="w-4 h-4" />
-                Download {file.filename}
-              </a>
+              <p className="text-[12px] text-[#525252] dark:text-[#A3A3A3]">
+                Download the file or convert it to another format.
+              </p>
             </div>
           )}
         </div>

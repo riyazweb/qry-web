@@ -23,26 +23,26 @@ import {
   FileArchive,
   FileText,
   Image as ImageIcon,
-  Mail,
   Maximize2,
   Paperclip,
   RefreshCw,
+  Repeat,
   Send,
   SlidersHorizontal,
   Terminal,
   Trash2,
-  Wrench,
+  Upload,
   WifiOff,
   X,
 } from "lucide-react";
 import { useQryBoard } from "@/components/QryBoardProvider";
+import type { FileClipData } from "@/lib/qry-types";
 import {
-  canPreviewInApp,
   FileViewerModal,
   type ViewableFile,
 } from "@/components/FileViewerModal";
-import { FileConverterModal } from "@/components/FileConverterModal";
-import type { FileClipData } from "@/lib/qry-types";
+import { ConversionWheelModal } from "@/components/ConversionWheelModal";
+import { convertFileToTarget } from "@/lib/file-converter";
 
 interface QrClipboardBoardProps {
   initialUsername?: string;
@@ -104,13 +104,6 @@ function isImageMimeOrName(mimeType?: string, filename?: string): boolean {
   return false;
 }
 
-function isPdfMimeOrName(mimeType?: string, filename?: string): boolean {
-  return (
-    mimeType?.toLowerCase() === "application/pdf" ||
-    Boolean(filename && /\.pdf$/i.test(filename))
-  );
-}
-
 export function QrClipboardBoard({
   initialUsername,
   initialClipId,
@@ -149,39 +142,42 @@ export function QrClipboardBoard({
   const activeClipId = routeClipOverride || targetClipId || randomClipId;
   const effectiveFixedClipId = routeClipOverride || targetClipId;
 
+  // Clipboard entries & network state
   const [entriesData, setEntriesData] = useState<Record<string, string>>({});
   const [loadingRecent, setLoadingRecent] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
 
+  // QR code data URL
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
 
+  // Form state
   const [textInput, setTextInput] = useState(initialSharedText || "");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [sending, setSending] = useState(false);
   const [sendButtonLabel, setSendButtonLabel] = useState("Send");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Direct target inline editor
   const [editingTarget, setEditingTarget] = useState(false);
   const [draftUsername, setDraftUsername] = useState("");
   const [draftClipId, setDraftClipId] = useState("");
 
+  // Copy feedback
   const [copiedUser, setCopiedUser] = useState(false);
   const [copiedIdMap, setCopiedIdMap] = useState<Record<string, string>>({});
 
-  // Full text / File Viewer / Converter modals
+  // Modals & Converters
   const [fullModalText, setFullModalText] = useState<string | null>(null);
-  const [viewingFile, setViewingFile] = useState<ViewableFile | null>(null);
-  const [converterOpen, setConverterOpen] = useState(false);
-  const [converterTab, setConverterTab] = useState<
-    "img-to-pdf" | "pdf-to-img" | "text-to-pdf" | "compress" | "mail"
-  >("img-to-pdf");
-  const [converterPdfSource, setConverterPdfSource] = useState<{
-    url: string;
-    filename: string;
-  } | null>(null);
-  const [converterMailBody, setConverterMailBody] = useState("");
+  const [viewerFile, setViewerFile] = useState<ViewableFile | null>(null);
+  const [wheelFile, setWheelFile] = useState<File | null>(null);
+  const [convertingFile, setConvertingFile] = useState(false);
+  const [convertedDownloadUrl, setConvertedDownloadUrl] = useState<string | null>(
+    null
+  );
+  const [isDraggingOver, setIsDraggingOver] = useState(false);
+  const dragDepthRef = useRef(0);
 
   // AI generation modal
   const [aiModalOpen, setAiModalOpen] = useState(false);
@@ -286,12 +282,103 @@ export function QrClipboardBoard({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setFullModalText(null);
+        setViewerFile(null);
         setAiModalOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  // Global Drag & Drop to open Conversion Wheel on file drop
+  useEffect(() => {
+    const onDragEnter = (e: DragEvent) => {
+      if (e.dataTransfer?.types?.includes("Files")) {
+        e.preventDefault();
+        dragDepthRef.current += 1;
+        setIsDraggingOver(true);
+      }
+    };
+    const onDragOver = (e: DragEvent) => {
+      if (e.dataTransfer?.types?.includes("Files")) {
+        e.preventDefault();
+      }
+    };
+    const onDragLeave = (e: DragEvent) => {
+      if (e.dataTransfer?.types?.includes("Files")) {
+        e.preventDefault();
+        dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+        if (dragDepthRef.current === 0) setIsDraggingOver(false);
+      }
+    };
+    const onDrop = (e: DragEvent) => {
+      e.preventDefault();
+      dragDepthRef.current = 0;
+      setIsDraggingOver(false);
+      const dropped = e.dataTransfer?.files?.[0];
+      if (dropped) {
+        setWheelFile(dropped);
+      }
+    };
+
+    window.addEventListener("dragenter", onDragEnter);
+    window.addEventListener("dragover", onDragOver);
+    window.addEventListener("dragleave", onDragLeave);
+    window.addEventListener("drop", onDrop);
+    return () => {
+      window.removeEventListener("dragenter", onDragEnter);
+      window.removeEventListener("dragover", onDragOver);
+      window.removeEventListener("dragleave", onDragLeave);
+      window.removeEventListener("drop", onDrop);
+    };
+  }, []);
+
+  // Revoke previous converted object URL on change/unmount
+  useEffect(() => {
+    return () => {
+      if (convertedDownloadUrl) URL.revokeObjectURL(convertedDownloadUrl);
+    };
+  }, [convertedDownloadUrl]);
+
+  const handleWheelSelectTarget = async (targetId: string) => {
+    if (!wheelFile) return;
+    setConvertingFile(true);
+    try {
+      const converted = await convertFileToTarget(wheelFile, targetId);
+      setSelectedFile(converted);
+      if (convertedDownloadUrl) URL.revokeObjectURL(convertedDownloadUrl);
+      const nextObjUrl = URL.createObjectURL(converted);
+      setConvertedDownloadUrl(nextObjUrl);
+      setWheelFile(null);
+      showToast(
+        targetId === "original"
+          ? `Ready to send ${converted.name}`
+          : `Converted to ${converted.name}`,
+        "success"
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Conversion failed.";
+      showToast(msg, "error");
+    } finally {
+      setConvertingFile(false);
+    }
+  };
+
+  const handleConvertRemoteFile = async (file: ViewableFile) => {
+    try {
+      showToast(`Loading ${file.filename} for conversion…`, "info");
+      const res = await fetch(file.url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const localFile = new File([blob], file.filename, {
+        type: file.mimeType || blob.type || "application/octet-stream",
+      });
+      setViewerFile(null);
+      setWheelFile(localFile);
+    } catch {
+      showToast("Could not load file for conversion.", "error");
+    }
+  };
 
   const activeUploadBanner = useMemo(() => {
     const items = Object.entries(entriesData).reverse();
@@ -371,17 +458,22 @@ export function QrClipboardBoard({
   const handleClearInput = () => {
     setTextInput("");
     setSelectedFile(null);
+    if (convertedDownloadUrl) {
+      URL.revokeObjectURL(convertedDownloadUrl);
+      setConvertedDownloadUrl(null);
+    }
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  const uploadFileToBoard = useCallback(
-    async (file: File, caption?: string) => {
-      if (!username) {
-        openUsernamePrompt();
-        showToast("Select a username first.", "info");
-        return;
-      }
-      if (file.size > 4.5 * 1024 * 1024) {
+  const handleSend = async () => {
+    if (!username) {
+      openUsernamePrompt();
+      showToast("Select a username first.", "info");
+      return;
+    }
+
+    if (selectedFile) {
+      if (selectedFile.size > 4.5 * 1024 * 1024) {
         showToast("File exceeds 4.5 MB limit.", "error");
         return;
       }
@@ -389,9 +481,9 @@ export function QrClipboardBoard({
       setSendButtonLabel("Uploading...");
       try {
         const formData = new FormData();
-        formData.append("file", file);
-        if (caption?.trim()) {
-          formData.append("text", caption.trim());
+        formData.append("file", selectedFile);
+        if (textInput.trim()) {
+          formData.append("text", textInput.trim());
         }
 
         const endpoint = effectiveFixedClipId
@@ -415,6 +507,10 @@ export function QrClipboardBoard({
         const result = (await response.json()) as { url?: string };
         if (result.url) {
           setSelectedFile(null);
+          if (convertedDownloadUrl) {
+            URL.revokeObjectURL(convertedDownloadUrl);
+            setConvertedDownloadUrl(null);
+          }
           setTextInput("");
           if (fileInputRef.current) fileInputRef.current.value = "";
           showToast("File uploaded.", "success");
@@ -426,116 +522,84 @@ export function QrClipboardBoard({
         setSending(false);
         setSendButtonLabel("Send");
       }
-    },
-    [
-      username,
-      effectiveFixedClipId,
-      activeClipId,
-      openUsernamePrompt,
-      showToast,
-      fetchRecent,
-    ]
-  );
+      return;
+    }
 
-  const sendTextToBoard = useCallback(
-    async (textToSend: string) => {
-      if (!username) {
-        openUsernamePrompt();
-        showToast("Select a username first.", "info");
-        return;
-      }
-      if (!textToSend.trim()) {
-        showToast("Enter or paste text before sending.", "error");
-        return;
-      }
-      if (typeof navigator !== "undefined" && !navigator.onLine) {
-        showToast("Offline. Reconnect to send.", "error");
-        addHistoryRecord({
-          username,
-          clipId: activeClipId,
-          text: textToSend,
-          status: "failed",
-          errorMessage: "No internet connection.",
-        });
-        return;
-      }
+    const trimmed = textInput.trim();
+    if (!trimmed) {
+      showToast("Enter or paste text before sending.", "error");
+      return;
+    }
 
-      setSending(true);
-      setSendButtonLabel("Sending...");
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      showToast("Offline. Reconnect to send.", "error");
+      addHistoryRecord({
+        username,
+        clipId: activeClipId,
+        text: textInput,
+        status: "failed",
+        errorMessage: "No internet connection.",
+      });
+      return;
+    }
 
-      try {
-        const formData = new FormData();
-        formData.append("text", textToSend);
+    setSending(true);
+    setSendButtonLabel("Sending...");
 
-        const res = await fetch(
-          `/post/${encodeURIComponent(username)}/${encodeURIComponent(
-            activeClipId
-          )}`,
-          {
-            method: "POST",
-            body: formData,
-          }
-        );
+    try {
+      const formData = new FormData();
+      formData.append("text", textInput);
 
-        if (!res.ok) {
-          const errMsg = `Server error (HTTP ${res.status}). Retry sending.`;
-          addHistoryRecord({
-            username,
-            clipId: activeClipId,
-            text: textToSend,
-            status: "failed",
-            errorMessage: errMsg,
-          });
-          showToast(errMsg, "error");
-          return;
+      const res = await fetch(
+        `/post/${encodeURIComponent(username)}/${encodeURIComponent(
+          activeClipId
+        )}`,
+        {
+          method: "POST",
+          body: formData,
         }
+      );
 
+      if (!res.ok) {
+        const errMsg = `Server error (HTTP ${res.status}). Retry sending.`;
         addHistoryRecord({
           username,
           clipId: activeClipId,
-          text: textToSend,
-          status: "sent",
-        });
-        setTextInput("");
-        if (!effectiveFixedClipId) {
-          regenerateRandomClipId();
-        }
-        showToast("Sent to clipboard.", "success");
-        fetchRecent();
-      } catch (err) {
-        const errMsg =
-          err instanceof Error ? err.message : "Network error while sending.";
-        addHistoryRecord({
-          username,
-          clipId: activeClipId,
-          text: textToSend,
+          text: textInput,
           status: "failed",
           errorMessage: errMsg,
         });
-        showToast("Send failed. Check connection and retry.", "error");
-      } finally {
-        setSending(false);
-        setSendButtonLabel("Send");
+        showToast(errMsg, "error");
+        return;
       }
-    },
-    [
-      username,
-      activeClipId,
-      effectiveFixedClipId,
-      openUsernamePrompt,
-      showToast,
-      addHistoryRecord,
-      regenerateRandomClipId,
-      fetchRecent,
-    ]
-  );
 
-  const handleSend = async () => {
-    if (selectedFile) {
-      await uploadFileToBoard(selectedFile, textInput);
-      return;
+      addHistoryRecord({
+        username,
+        clipId: activeClipId,
+        text: textInput,
+        status: "sent",
+      });
+      setTextInput("");
+      if (!effectiveFixedClipId) {
+        regenerateRandomClipId();
+      }
+      showToast("Sent to clipboard.", "success");
+      fetchRecent();
+    } catch (err) {
+      const errMsg =
+        err instanceof Error ? err.message : "Network error while sending.";
+      addHistoryRecord({
+        username,
+        clipId: activeClipId,
+        text: textInput,
+        status: "failed",
+        errorMessage: errMsg,
+      });
+      showToast("Send failed. Check connection and retry.", "error");
+    } finally {
+      setSending(false);
+      setSendButtonLabel("Send");
     }
-    await sendTextToBoard(textInput);
   };
 
   const handleDeleteEntry = async (id: string, isFile: boolean) => {
@@ -677,11 +741,26 @@ export function QrClipboardBoard({
 
   return (
     <div className="space-y-4">
+      {/* Global Drag & Drop Overlay */}
+      {isDraggingOver && (
+        <div className="fixed inset-0 z-[105] bg-[#3122DD]/12 backdrop-blur-xs border-2 border-dashed border-[#3122DD] flex items-center justify-center p-6 pointer-events-none">
+          <div className="bg-white dark:bg-[#171717] border border-[#3122DD] rounded-lg px-6 py-5 text-center shadow-xl">
+            <Upload className="w-7 h-7 text-[#3122DD] mx-auto mb-2" />
+            <p className="text-[15px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED]">
+              Drop file to open Conversion Wheel
+            </p>
+            <p className="text-[12px] text-[#525252] dark:text-[#A3A3A3] mt-0.5">
+              Convert between PDF, PNG, JPG, WEBP, ICO, BMP, TXT or send as-is
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Offline Banner */}
       {isOffline && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 text-[13px]"
+          className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 text-[13px]"
         >
           <span className="inline-flex items-center gap-2 font-medium">
             <WifiOff className="w-4 h-4 shrink-0" />
@@ -690,25 +769,25 @@ export function QrClipboardBoard({
         </div>
       )}
 
-      {/* First-visit rounded guide strip */}
+      {/* First-visit flat guide bar (non-blocking) */}
       {hydrated && !hasSeenHowToUse && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-2xl border border-[#DEDCFF] dark:border-[#262626] bg-white dark:bg-[#171717] shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-lg border border-[#E5E5E5] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#171717]">
           <p className="text-[13px] text-[#0A0A0A] dark:text-[#EDEDED]">
-            Scan the QR code from QryBoard mobile or lock a{" "}
-            <span className="font-medium">Direct Target</span> to send text,
-            images, and PDFs.
+            Scan the QR code from the QryBoard mobile app or lock a{" "}
+            <span className="font-medium">Direct Target</span> to send text and
+            files here.
           </p>
           <div className="flex items-center gap-2 shrink-0">
             <Link
               href="/how-to-use"
-              className="px-3.5 min-h-[36px] inline-flex items-center rounded-xl bg-[#3122DD] hover:bg-[#2518BC] text-white text-[13px] font-medium transition-colors"
+              className="px-3 min-h-[36px] inline-flex items-center rounded-md bg-[#3122DD] hover:bg-[#2518BC] text-white text-[13px] font-medium transition-colors"
             >
-              Animated Guide
+              View Setup Guide
             </Link>
             <button
               type="button"
               onClick={markHowToUseSeen}
-              className="px-3 min-h-[36px] rounded-xl border border-[#DEDCFF] dark:border-[#262626] bg-[#F8F8FF] dark:bg-[#0A0A0A] text-[#525252] dark:text-[#A3A3A3] text-[13px] font-medium transition-colors"
+              className="px-3 min-h-[36px] rounded-md border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] text-[#525252] dark:text-[#A3A3A3] hover:text-[#0A0A0A] dark:hover:text-[#EDEDED] text-[13px] font-medium transition-colors"
             >
               Dismiss
             </button>
@@ -716,16 +795,16 @@ export function QrClipboardBoard({
         </div>
       )}
 
-      {/* Main Rounded Two-Pane Board (matching screenshot rounded-2xl style) */}
-      <div className="bg-white dark:bg-[#111115] border border-[#DEDCFF] dark:border-[#262626] rounded-2xl shadow-sm grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#DEDCFF] dark:divide-[#262626] overflow-hidden min-h-[560px]">
-        {/* Left Pane: Recent */}
-        <section className="p-4 sm:p-6 flex flex-col min-w-0">
-          <div className="flex items-center justify-between mb-4">
+      {/* Main Flat Two-Pane Workspace (Zero nested cards) */}
+      <div className="bg-white dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#262626] rounded-lg grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#E5E5E5] dark:divide-[#262626] overflow-hidden min-h-[540px]">
+        {/* Left Pane: Recent Clips */}
+        <section className="flex flex-col min-w-0">
+          <div className="px-4 sm:px-5 h-12 flex items-center justify-between border-b border-[#E5E5E5] dark:border-[#262626]">
             <div className="flex items-center gap-2">
-              <h2 className="text-[17px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED]">
+              <h2 className="text-[14px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED]">
                 Recent
               </h2>
-              <span className="text-[12px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-[#EEEEFF] dark:bg-[#25243B] text-[#3122DD] dark:text-[#A5B4FC] border border-[#DEDCFF] dark:border-[#363858]">
+              <span className="text-[12px] font-mono tabular-nums px-1.5 py-0.5 rounded border border-[#E5E5E5] dark:border-[#262626] text-[#525252] dark:text-[#A3A3A3]">
                 {orderedEntries.length}
               </span>
             </div>
@@ -736,7 +815,7 @@ export function QrClipboardBoard({
                 onClick={fetchRecent}
                 aria-label="Refresh clips"
                 title="Refresh clips"
-                className="inline-flex items-center justify-center w-9 h-9 rounded-xl text-[#525252] dark:text-[#A3A3A3] hover:text-[#3122DD] hover:bg-[#F5F5FF] dark:hover:bg-[#1C1C24] transition-colors"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-md text-[#525252] dark:text-[#A3A3A3] hover:text-[#0A0A0A] dark:hover:text-[#EDEDED] hover:bg-[#FAFAFA] dark:hover:bg-[#171717] transition-colors"
               >
                 <RefreshCw className="w-4 h-4" />
               </button>
@@ -744,7 +823,7 @@ export function QrClipboardBoard({
                 id="clear-all"
                 type="button"
                 onClick={handleClearAll}
-                className="px-2.5 min-h-[36px] rounded-xl text-[13px] font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                className="px-2.5 min-h-[36px] rounded-md text-[13px] font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
               >
                 Clear All
               </button>
@@ -753,41 +832,40 @@ export function QrClipboardBoard({
 
           <div
             id="recent-list"
-            className="flex-1 space-y-3 overflow-y-auto pr-1 max-h-[540px]"
+            className="flex-1 overflow-y-auto max-h-[560px] divide-y divide-[#E5E5E5] dark:divide-[#262626]"
           >
             {loadingRecent ? (
-              <div className="space-y-3">
-                {[1, 2].map((row) => (
-                  <div
-                    key={row}
-                    className="p-4 rounded-xl border border-[#DEDCFF] dark:border-[#262626] bg-[#F8F8FF] dark:bg-[#17171D] space-y-2.5"
-                  >
-                    <div className="h-3 w-20 rounded bg-[#E8E7FF] dark:bg-[#262626]" />
-                    <div className="h-12 w-full rounded-lg bg-white dark:bg-[#0A0A0A]" />
-                    <div className="h-3 w-32 rounded bg-[#E8E7FF] dark:bg-[#262626]" />
+              <div className="divide-y divide-[#E5E5E5] dark:divide-[#262626]">
+                {[1, 2, 3].map((row) => (
+                  <div key={row} className="p-4 space-y-2.5">
+                    <div className="h-3 w-20 rounded bg-[#F5F5F5] dark:bg-[#171717]" />
+                    <div className="h-10 w-full rounded bg-[#FAFAFA] dark:bg-[#171717]" />
+                    <div className="h-3 w-36 rounded bg-[#F5F5F5] dark:bg-[#171717]" />
                   </div>
                 ))}
               </div>
             ) : fetchError ? (
-              <div className="p-6 text-center rounded-xl border border-[#DEDCFF] dark:border-[#262626] bg-[#F8F8FF] dark:bg-[#17171D] space-y-3">
+              <div className="p-6 text-center space-y-3">
                 <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400 mx-auto" />
-                <p className="text-[13px] font-medium">{fetchError}</p>
+                <p className="text-[13px] text-[#0A0A0A] dark:text-[#EDEDED] font-medium">
+                  {fetchError}
+                </p>
                 <button
                   type="button"
                   onClick={fetchRecent}
-                  className="px-3.5 min-h-[36px] rounded-xl bg-[#3122DD] hover:bg-[#2518BC] text-white text-[13px] font-medium transition-colors"
+                  className="px-3.5 min-h-[36px] rounded-md bg-[#3122DD] hover:bg-[#2518BC] text-white text-[13px] font-medium transition-colors"
                 >
                   Retry
                 </button>
               </div>
             ) : orderedEntries.length === 0 ? (
-              <div className="py-14 px-4 text-center rounded-xl border border-dashed border-[#DEDCFF] dark:border-[#262626] bg-[#F8F8FF] dark:bg-[#17171D]">
+              <div className="py-16 px-6 text-center">
                 <p className="text-[14px] font-medium text-[#0A0A0A] dark:text-[#EDEDED]">
                   No data yet.
                 </p>
                 <p className="text-[13px] text-[#525252] dark:text-[#A3A3A3] mt-1">
                   {username
-                    ? "Send text, images, or PDFs on the right, or scan the QR code."
+                    ? "Send text or a file on the right, or scan the QR code."
                     : "Select a username to load its clipboard."}
                 </p>
               </div>
@@ -805,35 +883,16 @@ export function QrClipboardBoard({
                     fileData.mimeType,
                     fileData.filename
                   );
-                  const isPdf = isPdfMimeOrName(
-                    fileData.mimeType,
-                    fileData.filename
-                  );
-                  const previewable = canPreviewInApp(
-                    fileData.mimeType,
-                    fileData.filename
-                  );
                   const downloadHref =
                     fileData.downloadUrl || `${fileData.url}?download=1`;
                   const copyLabel =
                     copiedIdMap[id] || (isImage ? "Copy Image" : "Copy Link");
 
-                  const viewable: ViewableFile = {
-                    url: fileData.url,
-                    downloadUrl: downloadHref,
-                    filename: fileData.filename,
-                    mimeType: fileData.mimeType || "application/octet-stream",
-                    size: fileData.size,
-                  };
-
                   return (
-                    <div
-                      key={id}
-                      className="rounded-xl p-3.5 border border-[#DEDCFF] dark:border-[#262626] bg-[#F8F8FF] dark:bg-[#17171D] space-y-2.5"
-                    >
+                    <div key={id} className="p-4 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-[#3122DD]/10 text-[#3122DD] dark:bg-[#3122DD]/30 dark:text-[#A5B4FC]">
+                          <span className="font-mono text-[12px] font-medium text-[#3122DD] dark:text-[#A5B4FC]">
                             {id}
                           </span>
                           <span className="font-mono text-[12px] text-[#525252] dark:text-[#A3A3A3] truncate">
@@ -852,12 +911,20 @@ export function QrClipboardBoard({
                       </div>
 
                       {isImage ? (
-                        <div className="rounded-xl p-2 border border-[#DEDCFF] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] space-y-2">
+                        <div className="space-y-2">
                           <button
                             type="button"
-                            onClick={() => setViewingFile(viewable)}
+                            onClick={() =>
+                              setViewerFile({
+                                url: fileData.url,
+                                downloadUrl: downloadHref,
+                                filename: fileData.filename,
+                                mimeType: fileData.mimeType || "image/*",
+                                size: fileData.size,
+                              })
+                            }
                             aria-label={`View ${fileData.filename}`}
-                            className="block w-full overflow-hidden rounded-lg bg-[#FAFAFA] dark:bg-[#141418]"
+                            className="block w-full overflow-hidden rounded-md border border-[#E5E5E5] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#171717]"
                           >
                             <img
                               src={fileData.url}
@@ -865,9 +932,10 @@ export function QrClipboardBoard({
                               className="w-full max-h-52 object-contain mx-auto"
                             />
                           </button>
-                          <div className="flex items-center justify-between gap-2 px-1">
+
+                          <div className="flex items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1.5 text-[12px] text-[#525252] dark:text-[#A3A3A3] min-w-0">
-                              <ImageIcon className="w-3.5 h-3.5 text-[#3122DD] dark:text-[#A5B4FC] shrink-0" />
+                              <ImageIcon className="w-3.5 h-3.5 shrink-0" />
                               <span className="truncate font-mono">
                                 {fileData.filename}
                               </span>
@@ -875,7 +943,7 @@ export function QrClipboardBoard({
                             <a
                               href={downloadHref}
                               download={fileData.filename}
-                              className="shrink-0 inline-flex items-center gap-1.5 px-3 min-h-[34px] rounded-xl bg-[#3122DD] hover:bg-[#2518BC] text-white text-[12px] font-semibold transition-colors"
+                              className="shrink-0 inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-md bg-[#3122DD] hover:bg-[#2518BC] text-white text-[12px] font-semibold transition-colors"
                             >
                               <Download className="w-3.5 h-3.5" />
                               Download
@@ -883,55 +951,91 @@ export function QrClipboardBoard({
                           </div>
                         </div>
                       ) : (
-                        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl p-3 border border-[#DEDCFF] dark:border-[#262626] bg-white dark:bg-[#0A0A0A]">
-                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-3 py-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setViewerFile({
+                                url: fileData.url,
+                                downloadUrl: downloadHref,
+                                filename: fileData.filename,
+                                mimeType:
+                                  fileData.mimeType ||
+                                  "application/octet-stream",
+                                size: fileData.size,
+                              })
+                            }
+                            className="flex items-center gap-2.5 min-w-0 text-left hover:opacity-80 transition-opacity"
+                          >
                             {fileData.mimeType?.includes("zip") ||
                             fileData.mimeType?.includes("archive") ? (
-                              <FileArchive className="w-5 h-5 text-[#3122DD] dark:text-[#A5B4FC] shrink-0" />
+                              <FileArchive className="w-4 h-4 text-[#525252] dark:text-[#A3A3A3] shrink-0" />
                             ) : (
-                              <FileText className="w-5 h-5 text-[#3122DD] dark:text-[#A5B4FC] shrink-0" />
+                              <FileText className="w-4 h-4 text-[#3122DD] dark:text-[#A5B4FC] shrink-0" />
                             )}
                             <div className="min-w-0">
-                              <p className="text-[13px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED] truncate">
+                              <p className="text-[13px] font-medium text-[#0A0A0A] dark:text-[#EDEDED] truncate underline decoration-[#E5E5E5] underline-offset-2">
                                 {fileData.filename}
                               </p>
-                              <p className="text-[11px] font-mono tabular-nums text-[#737373] dark:text-[#8F8F8F] truncate">
+                              <p className="text-[12px] font-mono tabular-nums text-[#737373] dark:text-[#8F8F8F] truncate">
                                 {formatFileSize(fileData.size)} ·{" "}
                                 {fileData.mimeType || "application/octet-stream"}
                               </p>
                             </div>
-                          </div>
+                          </button>
 
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            {previewable && (
-                              <button
-                                type="button"
-                                onClick={() => setViewingFile(viewable)}
-                                className="inline-flex items-center gap-1 px-2.5 min-h-[34px] rounded-xl border border-[#DEDCFF] dark:border-[#262626] bg-[#F8F8FF] dark:bg-[#17171D] text-[#3122DD] dark:text-[#A5B4FC] text-[12px] font-semibold hover:border-[#3122DD] transition-colors"
-                              >
-                                <Eye className="w-3.5 h-3.5" />
-                                {isPdf ? "View PDF" : "View"}
-                              </button>
-                            )}
-                            <a
-                              href={downloadHref}
-                              download={fileData.filename}
-                              className="inline-flex items-center gap-1.5 px-3 min-h-[34px] rounded-xl bg-[#3122DD] hover:bg-[#2518BC] text-white text-[12px] font-semibold transition-colors"
-                            >
-                              <Download className="w-3.5 h-3.5" />
-                              Download
-                            </a>
-                          </div>
+                          <a
+                            href={downloadHref}
+                            download={fileData.filename}
+                            className="shrink-0 inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-md bg-[#3122DD] hover:bg-[#2518BC] text-white text-[12px] font-semibold transition-colors"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            Download
+                          </a>
                         </div>
                       )}
 
                       {fileData.text && (
-                        <p className="text-[13px] text-[#0A0A0A] dark:text-[#EDEDED] bg-white dark:bg-[#0A0A0A] rounded-xl px-3 py-2 border border-[#DEDCFF]/80 dark:border-[#262626] whitespace-pre-wrap break-words">
+                        <p className="text-[13px] text-[#0A0A0A] dark:text-[#EDEDED] whitespace-pre-wrap break-words border-l-2 border-[#E5E5E5] dark:border-[#262626] pl-2.5">
                           {fileData.text}
                         </p>
                       )}
 
-                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setViewerFile({
+                              url: fileData.url,
+                              downloadUrl: downloadHref,
+                              filename: fileData.filename,
+                              mimeType:
+                                fileData.mimeType || "application/octet-stream",
+                              size: fileData.size,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2 min-h-[32px] rounded-md text-[12px] font-medium text-[#0A0A0A] dark:text-[#EDEDED] hover:bg-[#FAFAFA] dark:hover:bg-[#171717] transition-colors"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          View
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleConvertRemoteFile({
+                              url: fileData.url,
+                              downloadUrl: downloadHref,
+                              filename: fileData.filename,
+                              mimeType:
+                                fileData.mimeType || "application/octet-stream",
+                              size: fileData.size,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2 min-h-[32px] rounded-md text-[12px] font-medium text-[#3122DD] dark:text-[#A5B4FC] hover:bg-[#FAFAFA] dark:hover:bg-[#171717] transition-colors"
+                        >
+                          <Repeat className="w-3.5 h-3.5" />
+                          Convert
+                        </button>
                         <button
                           type="button"
                           onClick={() =>
@@ -942,34 +1046,15 @@ export function QrClipboardBoard({
                               fileData.mimeType
                             )
                           }
-                          className="inline-flex items-center gap-1 px-2 min-h-[32px] rounded-lg text-[12px] font-medium text-[#3122DD] dark:text-[#A5B4FC] hover:bg-white dark:hover:bg-[#111115] transition-colors"
+                          className="inline-flex items-center gap-1 px-2 min-h-[32px] rounded-md text-[12px] font-medium text-[#3122DD] dark:text-[#A5B4FC] hover:bg-[#FAFAFA] dark:hover:bg-[#171717] transition-colors"
                         >
                           <Copy className="w-3.5 h-3.5" />
                           {copyLabel}
                         </button>
-
-                        {isPdf && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setConverterPdfSource({
-                                url: fileData.url,
-                                filename: fileData.filename,
-                              });
-                              setConverterTab("pdf-to-img");
-                              setConverterOpen(true);
-                            }}
-                            className="inline-flex items-center gap-1 px-2 min-h-[32px] rounded-lg text-[12px] font-medium text-[#525252] dark:text-[#A3A3A3] hover:text-[#3122DD] hover:bg-white dark:hover:bg-[#111115] transition-colors"
-                          >
-                            <ImageIcon className="w-3.5 h-3.5" />
-                            PDF → Images
-                          </button>
-                        )}
-
                         <button
                           type="button"
                           onClick={() => handleDeleteEntry(id, true)}
-                          className="inline-flex items-center gap-1 px-2 min-h-[32px] rounded-lg text-[12px] font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 ml-auto transition-colors"
+                          className="inline-flex items-center gap-1 px-2 min-h-[32px] rounded-md text-[12px] font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 ml-auto transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           Delete
@@ -985,25 +1070,22 @@ export function QrClipboardBoard({
                 const copyLabel = copiedIdMap[id] || "Copy";
 
                 return (
-                  <div
-                    key={id}
-                    className="rounded-xl p-3.5 border border-[#DEDCFF] dark:border-[#262626] bg-[#F8F8FF] dark:bg-[#17171D] space-y-2"
-                  >
+                  <div key={id} className="p-4 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="font-mono text-[12px] font-semibold text-[#3122DD] dark:text-[#A5B4FC]">
+                      <span className="font-mono text-[12px] font-medium text-[#3122DD] dark:text-[#A5B4FC]">
                         {id}
                       </span>
                     </div>
 
-                    <div className="preview-text text-[14px] text-[#0A0A0A] dark:text-[#EDEDED] bg-white dark:bg-[#111115] p-2.5 rounded-xl border border-[#DEDCFF]/70 dark:border-[#262626]">
+                    <div className="preview-text text-[14px] text-[#0A0A0A] dark:text-[#EDEDED]">
                       {rawValue}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <div className="flex flex-wrap items-center gap-1 pt-0.5">
                       <button
                         type="button"
                         onClick={() => handleCopyTextEntry(id, rawValue)}
-                        className="inline-flex items-center gap-1 px-2 min-h-[32px] rounded-lg text-[12px] font-medium text-[#3122DD] dark:text-[#A5B4FC] hover:bg-white dark:hover:bg-[#111115] transition-colors"
+                        className="inline-flex items-center gap-1 px-2 min-h-[32px] rounded-md text-[12px] font-medium text-[#3122DD] dark:text-[#A5B4FC] hover:bg-[#FAFAFA] dark:hover:bg-[#171717] transition-colors"
                       >
                         <Copy className="w-3.5 h-3.5" />
                         {copyLabel}
@@ -1013,7 +1095,7 @@ export function QrClipboardBoard({
                         <button
                           type="button"
                           onClick={() => setFullModalText(rawValue)}
-                          className="inline-flex items-center gap-1 px-2 min-h-[32px] rounded-lg text-[12px] font-medium text-[#525252] dark:text-[#A3A3A3] hover:text-[#0A0A0A] dark:hover:text-[#EDEDED] hover:bg-white dark:hover:bg-[#111115] transition-colors"
+                          className="inline-flex items-center gap-1 px-2 min-h-[32px] rounded-md text-[12px] font-medium text-[#525252] dark:text-[#A3A3A3] hover:text-[#0A0A0A] dark:hover:text-[#EDEDED] hover:bg-[#FAFAFA] dark:hover:bg-[#171717] transition-colors"
                         >
                           <Maximize2 className="w-3.5 h-3.5" />
                           View Full
@@ -1023,30 +1105,17 @@ export function QrClipboardBoard({
                       <button
                         type="button"
                         onClick={() => openAiModal(rawValue)}
-                        className="inline-flex items-center gap-1 px-2 min-h-[32px] rounded-lg text-[12px] font-medium text-[#525252] dark:text-[#A3A3A3] hover:text-[#0A0A0A] dark:hover:text-[#EDEDED] hover:bg-white dark:hover:bg-[#111115] transition-colors"
+                        className="inline-flex items-center gap-1 px-2 min-h-[32px] rounded-md text-[12px] font-medium text-[#525252] dark:text-[#A3A3A3] hover:text-[#0A0A0A] dark:hover:text-[#EDEDED] hover:bg-[#FAFAFA] dark:hover:bg-[#171717] transition-colors"
                       >
                         <Terminal className="w-3.5 h-3.5" />
                         AI
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setConverterMailBody(rawValue);
-                          setConverterTab("mail");
-                          setConverterOpen(true);
-                        }}
-                        className="inline-flex items-center gap-1 px-2 min-h-[32px] rounded-lg text-[12px] font-medium text-[#525252] dark:text-[#A3A3A3] hover:text-[#3122DD] hover:bg-white dark:hover:bg-[#111115] transition-colors"
-                      >
-                        <Mail className="w-3.5 h-3.5" />
-                        Mail
                       </button>
 
                       {hasUrls && (
                         <button
                           type="button"
                           onClick={() => window.open(urls[0], "_blank")}
-                          className="inline-flex items-center gap-1 px-2 min-h-[32px] rounded-lg text-[12px] font-medium text-[#3122DD] dark:text-[#A5B4FC] hover:bg-white dark:hover:bg-[#111115] transition-colors"
+                          className="inline-flex items-center gap-1 px-2 min-h-[32px] rounded-md text-[12px] font-medium text-[#3122DD] dark:text-[#A5B4FC] hover:bg-[#FAFAFA] dark:hover:bg-[#171717] transition-colors"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
                           Open Link
@@ -1056,7 +1125,7 @@ export function QrClipboardBoard({
                       <button
                         type="button"
                         onClick={() => handleDeleteEntry(id, false)}
-                        className="inline-flex items-center gap-1 px-2 min-h-[32px] rounded-lg text-[12px] font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 ml-auto transition-colors"
+                        className="inline-flex items-center gap-1 px-2 min-h-[32px] rounded-md text-[12px] font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 ml-auto transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         Delete
@@ -1070,50 +1139,44 @@ export function QrClipboardBoard({
         </section>
 
         {/* Right Pane: QR + Direct Target + Compose Form */}
-        <section className="p-4 sm:p-6 flex flex-col items-center bg-white dark:bg-[#111115]">
-          <div className="flex items-center gap-2 mb-1">
-            <img
-              src="/qry-logo.png"
-              alt="QryBoard logo"
-              className="w-7 h-7 rounded-full"
-            />
-            <h1 className="text-[20px] font-bold text-[#0A0A0A] dark:text-[#EDEDED] tracking-tight">
+        <section className="p-4 sm:p-6 flex flex-col items-center">
+          <div className="w-full flex items-center justify-between mb-4">
+            <h1 className="text-[18px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED]">
               QR Clipboard
             </h1>
-          </div>
-
-          <div className="flex items-center gap-1.5 mb-4">
-            <button
-              type="button"
-              onClick={openUsernamePrompt}
-              className="px-2 min-h-[32px] rounded-xl font-mono text-[16px] font-bold text-[#3122DD] dark:text-[#A5B4FC] hover:bg-[#F5F5FF] dark:hover:bg-[#17171D] transition-colors"
-            >
-              {username || "Select username"}
-            </button>
-            {username && (
+            <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={handleCopyUsername}
-                aria-label="Copy username"
-                title="Copy username"
-                className="inline-flex items-center justify-center w-8 h-8 rounded-xl text-[#525252] dark:text-[#A3A3A3] hover:text-[#3122DD] hover:bg-[#F5F5FF] dark:hover:bg-[#17171D] transition-colors"
+                onClick={openUsernamePrompt}
+                className="px-2 min-h-[32px] rounded-md font-mono text-[14px] font-semibold text-[#3122DD] dark:text-[#A5B4FC] hover:bg-[#FAFAFA] dark:hover:bg-[#171717] transition-colors"
               >
-                {copiedUser ? (
-                  <Check className="w-4 h-4 text-emerald-600" />
-                ) : (
-                  <Copy className="w-4 h-4" />
-                )}
+                {username || "Select username"}
               </button>
-            )}
+              {username && (
+                <button
+                  type="button"
+                  onClick={handleCopyUsername}
+                  aria-label="Copy username"
+                  title="Copy username"
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[#525252] dark:text-[#A3A3A3] hover:text-[#0A0A0A] dark:hover:text-[#EDEDED] hover:bg-[#FAFAFA] dark:hover:bg-[#171717] transition-colors"
+                >
+                  {copiedUser ? (
+                    <Check className="w-4 h-4 text-emerald-600" />
+                  ) : (
+                    <Copy className="w-4 h-4" />
+                  )}
+                </button>
+              )}
+            </div>
           </div>
 
-          {/* Pure-Black Scannable QR Code in Rounded Frame */}
-          <div className="p-3 bg-white rounded-2xl border border-[#DEDCFF] shadow-xs mb-4">
+          {/* Pure-Black Scannable QR Code */}
+          <div className="p-2.5 bg-white rounded-lg border border-[#E5E5E5] mb-4">
             {!username ? (
               <button
                 type="button"
                 onClick={openUsernamePrompt}
-                className="w-36 h-36 rounded-xl bg-[#F5F5FF] hover:bg-[#EEEEFF] flex items-center justify-center text-[13px] font-medium text-[#3122DD] px-3 text-center transition-colors"
+                className="w-36 h-36 rounded-md bg-[#FAFAFA] hover:bg-[#F5F5F5] flex items-center justify-center text-[13px] font-medium text-[#3122DD] px-3 text-center transition-colors"
               >
                 Select username to generate QR
               </button>
@@ -1121,28 +1184,28 @@ export function QrClipboardBoard({
               <img
                 src={qrDataUrl}
                 alt={`QR code for ${username}/${activeClipId}`}
-                className="w-36 h-36 rounded-lg"
+                className="w-36 h-36"
               />
             ) : (
               <div
                 aria-label="Generating QR code"
-                className="w-36 h-36 rounded-xl bg-[#F5F5FF] flex items-center justify-center text-[12px] text-[#525252]"
+                className="w-36 h-36 bg-[#FAFAFA] flex items-center justify-center text-[12px] text-[#737373]"
               >
                 Generating QR…
               </div>
             )}
           </div>
 
-          {/* Direct Target Bar */}
-          <div className="w-full mb-3">
+          {/* Direct Target Bar (Flat hairline strip, explicit status badge) */}
+          <div className="w-full mb-4">
             {!editingTarget ? (
-              <div className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-[#DEDCFF] dark:border-[#262626] bg-[#F8F8FF] dark:bg-[#17171D]">
+              <div className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-[#E5E5E5] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#171717]">
                 <div className="flex items-center gap-2 min-w-0">
                   <span
-                    className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold shrink-0 ${
+                    className={`px-1.5 py-0.5 rounded text-[11px] font-medium shrink-0 ${
                       effectiveFixedClipId
                         ? "bg-[#3122DD] text-white"
-                        : "border border-[#DEDCFF] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] text-[#525252] dark:text-[#A3A3A3]"
+                        : "border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] text-[#525252] dark:text-[#A3A3A3]"
                     }`}
                   >
                     {effectiveFixedClipId ? "Fixed" : "Auto ID"}
@@ -1158,7 +1221,7 @@ export function QrClipboardBoard({
                 <button
                   type="button"
                   onClick={handleOpenDirectTargetEditor}
-                  className="inline-flex items-center gap-1.5 px-2.5 min-h-[32px] rounded-xl border border-[#DEDCFF] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] hover:border-[#3122DD] text-[12px] font-semibold text-[#3122DD] dark:text-[#A5B4FC] transition-colors shrink-0"
+                  className="inline-flex items-center gap-1.5 px-2.5 min-h-[32px] rounded-md border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] hover:border-[#3122DD] text-[12px] font-medium text-[#0A0A0A] dark:text-[#EDEDED] transition-colors shrink-0"
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" />
                   {effectiveFixedClipId ? "Change" : "Set"}
@@ -1167,7 +1230,7 @@ export function QrClipboardBoard({
             ) : (
               <form
                 onSubmit={handleSaveDirectTarget}
-                className="w-full p-3 rounded-xl border border-[#3122DD] bg-[#F8F8FF] dark:bg-[#17171D] space-y-2.5"
+                className="w-full p-3 rounded-lg border border-[#3122DD] bg-[#FAFAFA] dark:bg-[#171717] space-y-2.5"
               >
                 <div className="grid grid-cols-2 gap-2">
                   <div>
@@ -1183,7 +1246,7 @@ export function QrClipboardBoard({
                       value={draftUsername}
                       onChange={(e) => setDraftUsername(e.target.value)}
                       placeholder="username"
-                      className="w-full px-2.5 py-1.5 min-h-[36px] text-base sm:text-[13px] font-mono rounded-xl bg-white dark:bg-[#0A0A0A] border border-[#DEDCFF] dark:border-[#262626]"
+                      className="w-full px-2.5 py-1.5 min-h-[36px] text-base sm:text-[13px] font-mono rounded-md bg-white dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#262626] text-[#0A0A0A] dark:text-[#EDEDED]"
                     />
                   </div>
                   <div>
@@ -1199,7 +1262,7 @@ export function QrClipboardBoard({
                       value={draftClipId}
                       onChange={(e) => setDraftClipId(e.target.value)}
                       placeholder="fixed-clip-id"
-                      className="w-full px-2.5 py-1.5 min-h-[36px] text-base sm:text-[13px] font-mono rounded-xl bg-white dark:bg-[#0A0A0A] border border-[#DEDCFF] dark:border-[#262626]"
+                      className="w-full px-2.5 py-1.5 min-h-[36px] text-base sm:text-[13px] font-mono rounded-md bg-white dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#262626] text-[#0A0A0A] dark:text-[#EDEDED]"
                     />
                   </div>
                 </div>
@@ -1208,12 +1271,12 @@ export function QrClipboardBoard({
                     <button
                       type="button"
                       onClick={handleResetToRandomClip}
-                      className="text-[12px] font-medium text-[#525252] hover:text-[#3122DD] dark:text-[#A3A3A3] min-h-[32px]"
+                      className="text-[12px] font-medium text-[#525252] hover:text-[#0A0A0A] dark:text-[#A3A3A3] dark:hover:text-[#EDEDED] min-h-[32px]"
                     >
                       Use random ID
                     </button>
                   ) : (
-                    <span className="text-[12px] text-[#737373]">
+                    <span className="text-[12px] text-[#737373] dark:text-[#8F8F8F]">
                       Lock QR to a fixed clip ID
                     </span>
                   )}
@@ -1221,13 +1284,13 @@ export function QrClipboardBoard({
                     <button
                       type="button"
                       onClick={() => setEditingTarget(false)}
-                      className="px-2.5 min-h-[32px] rounded-xl text-[12px] font-medium text-[#525252] dark:text-[#A3A3A3]"
+                      className="px-2.5 min-h-[32px] rounded-md text-[12px] font-medium text-[#525252] dark:text-[#A3A3A3] hover:bg-white dark:hover:bg-[#262626]"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      className="px-3 min-h-[32px] rounded-xl text-[12px] font-semibold bg-[#3122DD] hover:bg-[#2518BC] text-white transition-colors"
+                      className="px-3 min-h-[32px] rounded-md text-[12px] font-semibold bg-[#3122DD] hover:bg-[#2518BC] text-white transition-colors"
                     >
                       Save
                     </button>
@@ -1237,7 +1300,7 @@ export function QrClipboardBoard({
             )}
           </div>
 
-          {/* Compose Form */}
+          {/* Send Form */}
           <form
             id="send-form"
             onSubmit={(e) => {
@@ -1260,14 +1323,14 @@ export function QrClipboardBoard({
                 value={textInput}
                 onChange={(e) => setTextInput(e.target.value)}
                 placeholder="Edit Text here now..."
-                className="w-full bg-white dark:bg-[#0A0A0A] border border-[#DEDCFF] dark:border-[#262626] rounded-xl px-3.5 py-2.5 text-base sm:text-[14px] text-[#0A0A0A] dark:text-[#EDEDED] placeholder:text-[#737373] dark:placeholder:text-[#8F8F8F] resize-y min-h-[92px]"
+                className="w-full bg-white dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#262626] rounded-lg px-3 py-2 text-base sm:text-[14px] text-[#0A0A0A] dark:text-[#EDEDED] placeholder:text-[#737373] dark:placeholder:text-[#8F8F8F] resize-y min-h-[92px]"
               />
             </div>
 
             <div className="flex items-center justify-between gap-2 text-[12px] text-[#525252] dark:text-[#A3A3A3]">
               <span className="truncate font-mono">
                 Sending to:{" "}
-                <strong className="text-[#3122DD] dark:text-[#A5B4FC]">
+                <strong className="text-[#0A0A0A] dark:text-[#EDEDED]">
                   {username ? `${username}/${activeClipId}` : "no user selected"}
                 </strong>
               </span>
@@ -1275,7 +1338,7 @@ export function QrClipboardBoard({
                 <button
                   type="button"
                   onClick={handlePaste}
-                  className="inline-flex items-center gap-1 px-2.5 min-h-[34px] rounded-xl border border-[#DEDCFF] dark:border-[#262626] bg-[#F8F8FF] dark:bg-[#17171D] text-[#3122DD] dark:text-[#A5B4FC] text-[12px] font-medium transition-colors"
+                  className="inline-flex items-center gap-1 px-2.5 min-h-[36px] rounded-md border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#171717] hover:bg-[#FAFAFA] dark:hover:bg-[#262626] text-[#0A0A0A] dark:text-[#EDEDED] text-[12px] font-medium transition-colors"
                 >
                   <ClipboardPaste className="w-3.5 h-3.5" />
                   Paste
@@ -1283,7 +1346,7 @@ export function QrClipboardBoard({
                 <button
                   type="button"
                   onClick={handleClearInput}
-                  className="inline-flex items-center gap-1 px-2.5 min-h-[34px] rounded-xl border border-[#E5E5E5] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#17171D] text-[#525252] dark:text-[#A3A3A3] text-[12px] font-medium transition-colors"
+                  className="inline-flex items-center gap-1 px-2.5 min-h-[36px] rounded-md border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#171717] hover:bg-[#FAFAFA] dark:hover:bg-[#262626] text-[#525252] dark:text-[#A3A3A3] text-[12px] font-medium transition-colors"
                 >
                   <Eraser className="w-3.5 h-3.5" />
                   Clear
@@ -1292,49 +1355,50 @@ export function QrClipboardBoard({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <button
                   id="file-upload-toggle"
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-3 min-h-[42px] rounded-xl border border-[#DEDCFF] dark:border-[#262626] bg-white dark:bg-[#17171D] hover:bg-[#F5F5FF] dark:hover:bg-[#262626] text-[13px] font-medium text-[#0A0A0A] dark:text-[#EDEDED] transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-md border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#171717] hover:bg-[#FAFAFA] dark:hover:bg-[#262626] text-[13px] font-medium text-[#0A0A0A] dark:text-[#EDEDED] transition-colors"
                 >
                   <Paperclip className="w-4 h-4" />
                   <span>Attach file</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConverterPdfSource(null);
-                    setConverterMailBody(textInput);
-                    setConverterTab("img-to-pdf");
-                    setConverterOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 min-h-[42px] rounded-xl border border-[#DEDCFF] dark:border-[#262626] bg-[#F8F8FF] dark:bg-[#17171D] hover:border-[#3122DD] text-[13px] font-medium text-[#3122DD] dark:text-[#A5B4FC] transition-colors"
-                >
-                  <Wrench className="w-4 h-4" />
-                  <span>Convert / Mail</span>
-                </button>
-
                 {selectedFile && (
-                  <div
-                    id="file-indicator"
-                    className="flex items-center gap-1.5 px-2.5 min-h-[32px] rounded-xl border border-[#DEDCFF] dark:border-[#262626] bg-[#F8F8FF] dark:bg-[#17171D] text-[12px] font-mono max-w-[160px]"
-                  >
-                    <span className="truncate">{selectedFile.name}</span>
-                    <button
-                      id="remove-file"
-                      type="button"
-                      aria-label="Remove selected file"
-                      onClick={() => {
-                        setSelectedFile(null);
-                        if (fileInputRef.current)
-                          fileInputRef.current.value = "";
-                      }}
-                      className="text-red-600 dark:text-red-400 shrink-0"
+                  <div className="flex items-center gap-1.5">
+                    <div
+                      id="file-indicator"
+                      className="flex items-center gap-1.5 px-2.5 min-h-[36px] rounded-md border border-[#E5E5E5] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#171717] text-[12px] font-mono text-[#0A0A0A] dark:text-[#EDEDED] max-w-[140px]"
                     >
-                      <X className="w-3.5 h-3.5" />
+                      <span className="truncate">{selectedFile.name}</span>
+                      <button
+                        id="remove-file"
+                        type="button"
+                        aria-label="Remove selected file"
+                        onClick={() => {
+                          setSelectedFile(null);
+                          if (convertedDownloadUrl) {
+                            URL.revokeObjectURL(convertedDownloadUrl);
+                            setConvertedDownloadUrl(null);
+                          }
+                          if (fileInputRef.current)
+                            fileInputRef.current.value = "";
+                        }}
+                        className="text-red-600 dark:text-red-400 hover:opacity-80 shrink-0"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setWheelFile(selectedFile)}
+                      className="inline-flex items-center gap-1 px-2.5 min-h-[36px] rounded-md border border-[#3122DD] bg-white dark:bg-[#171717] hover:bg-[#FAFAFA] text-[#3122DD] dark:text-[#A5B4FC] text-[12px] font-semibold transition-colors"
+                    >
+                      <Repeat className="w-3.5 h-3.5" />
+                      Convert
                     </button>
                   </div>
                 )}
@@ -1349,6 +1413,10 @@ export function QrClipboardBoard({
                   onChange={(e) => {
                     const file = e.target.files?.[0] || null;
                     setSelectedFile(file);
+                    if (convertedDownloadUrl) {
+                      URL.revokeObjectURL(convertedDownloadUrl);
+                      setConvertedDownloadUrl(null);
+                    }
                   }}
                 />
               </div>
@@ -1357,23 +1425,39 @@ export function QrClipboardBoard({
                 id="unified-send-button"
                 type="submit"
                 disabled={sending}
-                className="bg-[#3122DD] hover:bg-[#2518BC] dark:bg-[#4F46E5] dark:hover:bg-[#4338CA] disabled:opacity-60 text-white px-5 min-h-[44px] rounded-xl font-semibold text-[14px] inline-flex items-center gap-2 transition-colors ml-auto"
+                className="bg-[#3122DD] hover:bg-[#2518BC] dark:bg-[#4F46E5] dark:hover:bg-[#4338CA] disabled:opacity-60 text-white px-5 min-h-[44px] rounded-md font-semibold text-[14px] inline-flex items-center gap-2 transition-colors ml-auto"
               >
                 <Send className="w-4 h-4" />
                 {sendButtonLabel}
               </button>
             </div>
+
+            {selectedFile && convertedDownloadUrl && (
+              <div className="p-2.5 rounded-md border border-[#E5E5E5] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#171717] flex items-center justify-between gap-2 text-[12px]">
+                <span className="font-mono text-[#0A0A0A] dark:text-[#EDEDED] truncate">
+                  Ready: {selectedFile.name} ({formatFileSize(selectedFile.size)})
+                </span>
+                <a
+                  href={convertedDownloadUrl}
+                  download={selectedFile.name}
+                  className="shrink-0 inline-flex items-center gap-1 px-2.5 min-h-[32px] rounded-md border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] text-[#3122DD] dark:text-[#A5B4FC] font-medium"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Save Local
+                </a>
+              </div>
+            )}
           </form>
 
           {/* Active Temporary File Upload Banner */}
           {activeUploadBanner && (
             <div
               id="upload-result"
-              className="mt-4 w-full p-3.5 rounded-xl border border-[#DEDCFF] dark:border-[#262626] bg-[#F8F8FF] dark:bg-[#17171D] flex items-center justify-between gap-3"
+              className="mt-4 w-full p-3.5 rounded-lg border border-[#E5E5E5] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#171717] flex items-center justify-between gap-3"
             >
               <div className="min-w-0">
-                <p className="inline-flex items-center gap-1.5 text-[13px] font-semibold">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <p className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED]">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   File Uploaded
                 </p>
                 <p
@@ -1390,7 +1474,7 @@ export function QrClipboardBoard({
                   `${activeUploadBanner.url}?download=1`
                 }
                 download={activeUploadBanner.filename}
-                className="shrink-0 inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl bg-[#3122DD] hover:bg-[#2518BC] text-white text-[12px] font-semibold transition-colors"
+                className="shrink-0 inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-md bg-[#3122DD] hover:bg-[#2518BC] text-white text-[12px] font-semibold transition-colors"
               >
                 <Download className="w-3.5 h-3.5" />
                 Download File
@@ -1412,12 +1496,12 @@ export function QrClipboardBoard({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="animate-fade-slide bg-white dark:bg-[#171717] border border-[#DEDCFF] dark:border-[#262626] rounded-2xl w-full max-w-xl p-5 shadow-xl max-h-[82vh] flex flex-col"
+            className="animate-fade-slide bg-white dark:bg-[#171717] border border-[#E5E5E5] dark:border-[#262626] rounded-lg w-full max-w-xl p-5 shadow-xl max-h-[82vh] flex flex-col"
           >
             <div className="flex justify-between items-center mb-3">
               <h3
                 id="full-content-title"
-                className="text-[16px] font-semibold"
+                className="text-[16px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED]"
               >
                 Full Content
               </h3>
@@ -1426,14 +1510,14 @@ export function QrClipboardBoard({
                 type="button"
                 aria-label="Close full content"
                 onClick={() => setFullModalText(null)}
-                className="inline-flex items-center justify-center w-9 h-9 rounded-xl text-[#525252] dark:text-[#A3A3A3] hover:bg-[#F5F5FF] dark:hover:bg-[#262626]"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-md text-[#525252] dark:text-[#A3A3A3] hover:bg-[#FAFAFA] dark:hover:bg-[#262626]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <pre
               id="modal-text"
-              className="flex-1 overflow-y-auto whitespace-pre-line break-words text-[14px] p-3.5 bg-[#F8F8FF] dark:bg-[#0A0A0A] rounded-xl border border-[#DEDCFF] dark:border-[#262626] font-sans"
+              className="flex-1 overflow-y-auto whitespace-pre-line break-words text-[14px] text-[#0A0A0A] dark:text-[#EDEDED] p-3.5 bg-[#FAFAFA] dark:bg-[#0A0A0A] rounded-md border border-[#E5E5E5] dark:border-[#262626] font-sans"
             >
               {fullModalText}
             </pre>
@@ -1444,7 +1528,7 @@ export function QrClipboardBoard({
                   await navigator.clipboard.writeText(fullModalText);
                   showToast("Copied full text.", "success");
                 }}
-                className="px-4 min-h-[38px] rounded-xl bg-[#3122DD] hover:bg-[#2518BC] text-white text-[13px] font-semibold inline-flex items-center gap-1.5"
+                className="px-4 min-h-[38px] rounded-md bg-[#3122DD] hover:bg-[#2518BC] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
               >
                 <Copy className="w-3.5 h-3.5" />
                 Copy Content
@@ -1454,30 +1538,20 @@ export function QrClipboardBoard({
         </div>
       )}
 
-      {/* In-App File & PDF Viewer Modal */}
+      {/* Universal File & PDF Viewer Modal */}
       <FileViewerModal
-        file={viewingFile}
-        onClose={() => setViewingFile(null)}
-        onConvertPdfToImages={(f) => {
-          setViewingFile(null);
-          setConverterPdfSource({ url: f.url, filename: f.filename });
-          setConverterTab("pdf-to-img");
-          setConverterOpen(true);
-        }}
-        onCopySuccess={(msg) => showToast(msg, "success")}
+        file={viewerFile}
+        onClose={() => setViewerFile(null)}
+        onConvert={handleConvertRemoteFile}
+        onNotify={showToast}
       />
 
-      {/* Inbuilt File Converters & Mail Modal */}
-      <FileConverterModal
-        open={converterOpen}
-        initialTab={converterTab}
-        initialPdfSource={converterPdfSource}
-        initialMailBody={converterMailBody}
-        username={username}
-        onClose={() => setConverterOpen(false)}
-        onSendFileToBoard={uploadFileToBoard}
-        onSendTextToBoard={sendTextToBoard}
-        onNotify={showToast}
+      {/* Radial Drag-and-Drop / Button Conversion Wheel */}
+      <ConversionWheelModal
+        file={wheelFile}
+        converting={convertingFile}
+        onSelectTarget={handleWheelSelectTarget}
+        onClose={() => setWheelFile(null)}
       />
 
       {/* Modal for AI Text Generation */}
@@ -1492,12 +1566,12 @@ export function QrClipboardBoard({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="animate-fade-slide bg-white dark:bg-[#171717] border border-[#DEDCFF] dark:border-[#262626] rounded-2xl w-full max-w-xl p-5 shadow-xl max-h-[85vh] overflow-y-auto"
+            className="animate-fade-slide bg-white dark:bg-[#171717] border border-[#E5E5E5] dark:border-[#262626] rounded-lg w-full max-w-xl p-5 shadow-xl max-h-[85vh] overflow-y-auto"
           >
             <div className="flex justify-between items-center mb-4">
               <h3
                 id="ai-modal-title"
-                className="text-[16px] font-semibold inline-flex items-center gap-2"
+                className="text-[16px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED] inline-flex items-center gap-2"
               >
                 <Terminal className="w-4 h-4 text-[#3122DD] dark:text-[#A5B4FC]" />
                 AI Text Generation
@@ -1507,7 +1581,7 @@ export function QrClipboardBoard({
                 type="button"
                 aria-label="Close AI text generation"
                 onClick={() => setAiModalOpen(false)}
-                className="inline-flex items-center justify-center w-9 h-9 rounded-xl text-[#525252] dark:text-[#A3A3A3] hover:bg-[#F5F5FF] dark:hover:bg-[#262626]"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-md text-[#525252] dark:text-[#A3A3A3] hover:bg-[#FAFAFA] dark:hover:bg-[#262626]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1516,7 +1590,7 @@ export function QrClipboardBoard({
             <div className="mb-4">
               <label
                 htmlFor="prompt-input"
-                className="block text-[13px] font-medium mb-1.5"
+                className="block text-[13px] font-medium text-[#0A0A0A] dark:text-[#EDEDED] mb-1.5"
               >
                 Additional instruction
               </label>
@@ -1526,7 +1600,7 @@ export function QrClipboardBoard({
                 value={aiPromptInput}
                 onChange={(e) => setAiPromptInput(e.target.value)}
                 placeholder="e.g. Summarize in bullet points, extract links, format as JSON"
-                className="w-full bg-[#F8F8FF] dark:bg-[#0A0A0A] border border-[#DEDCFF] dark:border-[#262626] rounded-xl px-3 py-2 text-base sm:text-[14px]"
+                className="w-full bg-white dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#262626] rounded-md px-3 py-2 text-base sm:text-[14px] text-[#0A0A0A] dark:text-[#EDEDED]"
               />
               <div className="flex justify-end mt-2">
                 <button
@@ -1534,7 +1608,7 @@ export function QrClipboardBoard({
                   type="button"
                   disabled={aiLoading}
                   onClick={handleRunAiGenerate}
-                  className="bg-[#3122DD] hover:bg-[#2518BC] disabled:opacity-60 text-white px-4 min-h-[38px] rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5"
+                  className="bg-[#3122DD] hover:bg-[#2518BC] disabled:opacity-60 text-white px-4 min-h-[38px] rounded-md text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
                 >
                   <Terminal className="w-3.5 h-3.5" />
                   {aiLoading ? "Generating..." : "Generate Text"}
@@ -1544,7 +1618,7 @@ export function QrClipboardBoard({
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[13px] font-medium">
+                <span className="text-[13px] font-medium text-[#0A0A0A] dark:text-[#EDEDED]">
                   Generated output
                 </span>
                 {aiGeneratedText && !aiLoading && !aiError && (
@@ -1552,7 +1626,7 @@ export function QrClipboardBoard({
                     id="copy-generated"
                     type="button"
                     onClick={handleCopyGenerated}
-                    className="px-2.5 min-h-[30px] rounded-xl border border-[#DEDCFF] dark:border-[#262626] bg-[#F8F8FF] dark:bg-[#0A0A0A] text-[12px] font-medium text-[#3122DD] dark:text-[#A5B4FC]"
+                    className="px-2.5 min-h-[30px] rounded-md border border-[#E5E5E5] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#0A0A0A] text-[12px] font-medium text-[#3122DD] dark:text-[#A5B4FC] hover:border-[#3122DD] transition-colors"
                   >
                     {aiCopied ? "Copied" : "Copy"}
                   </button>
@@ -1561,7 +1635,7 @@ export function QrClipboardBoard({
 
               <div
                 id="markdown-preview"
-                className="prose-qry text-[14px] p-3.5 bg-[#F8F8FF] dark:bg-[#0A0A0A] border border-[#DEDCFF] dark:border-[#262626] rounded-xl min-h-[120px] max-h-[300px] overflow-y-auto"
+                className="prose-qry text-[14px] text-[#0A0A0A] dark:text-[#EDEDED] p-3.5 bg-[#FAFAFA] dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#262626] rounded-md min-h-[120px] max-h-[300px] overflow-y-auto"
               >
                 {aiLoading ? (
                   <div className="space-y-2">
@@ -1577,7 +1651,7 @@ export function QrClipboardBoard({
                     <button
                       type="button"
                       onClick={handleRunAiGenerate}
-                      className="px-3 min-h-[32px] rounded-xl bg-[#3122DD] text-white text-[12px] font-semibold"
+                      className="px-3 min-h-[32px] rounded-md bg-[#3122DD] text-white text-[12px] font-semibold"
                     >
                       Retry
                     </button>
@@ -1587,7 +1661,7 @@ export function QrClipboardBoard({
                     dangerouslySetInnerHTML={{ __html: renderedMarkdownHtml }}
                   />
                 ) : (
-                  <p className="text-[#737373] text-[13px]">
+                  <p className="text-[#737373] dark:text-[#8F8F8F] text-[13px]">
                     Enter an optional instruction and click Generate Text.
                   </p>
                 )}
