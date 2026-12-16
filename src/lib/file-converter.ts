@@ -89,7 +89,8 @@ export function getConversionOptionsForFile(file: {
 
   return [
     { id: "original", label: "SEND", sublabel: "Original" },
-    { id: "info-txt", label: "INFO", sublabel: "Details" },
+    { id: "info-txt", label: "INFO", sublabel: "Summary" },
+    { id: "base64-txt", label: "BASE64", sublabel: "Encode" },
   ];
 }
 
@@ -484,6 +485,16 @@ export async function convertFileToTarget(
       `Last Modified: ${new Date(file.lastModified).toISOString()}`,
     ].join("\n");
     return new File([summary], `${base}_info.txt`, { type: "text/plain" });
+  }
+
+  if (targetId === "base64-txt") {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let binary = "";
+    for (let i = 0; i < bytes.byteLength; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    const b64 = btoa(binary);
+    return new File([b64], `${base}_base64.txt`, { type: "text/plain" });
   }
 
   return file;

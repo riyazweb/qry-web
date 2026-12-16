@@ -741,16 +741,18 @@ export function QrClipboardBoard({
 
   return (
     <div className="space-y-4">
-      {/* Global Drag & Drop Overlay */}
+      {/* Global Circular Drag & Drop Overlay */}
       {isDraggingOver && (
-        <div className="fixed inset-0 z-[105] bg-[#3122DD]/12 backdrop-blur-xs border-2 border-dashed border-[#3122DD] flex items-center justify-center p-6 pointer-events-none">
-          <div className="bg-white dark:bg-[#171717] border border-[#3122DD] rounded-lg px-6 py-5 text-center shadow-xl">
-            <Upload className="w-7 h-7 text-[#3122DD] mx-auto mb-2" />
+        <div className="fixed inset-0 z-[105] bg-black/35 backdrop-blur-sm flex items-center justify-center p-6 pointer-events-none">
+          <div className="animate-fade-slide w-64 h-64 rounded-full bg-white dark:bg-[#171717] border-4 border-[#3122DD] shadow-2xl flex flex-col items-center justify-center text-center p-6">
+            <div className="w-12 h-12 rounded-full bg-[#3122DD] text-white flex items-center justify-center mb-3">
+              <Upload className="w-5 h-5" />
+            </div>
             <p className="text-[15px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED]">
-              Drop file to open Conversion Wheel
+              Drop File Here
             </p>
-            <p className="text-[12px] text-[#525252] dark:text-[#A3A3A3] mt-0.5">
-              Convert between PDF, PNG, JPG, WEBP, ICO, BMP, TXT or send as-is
+            <p className="text-[12px] text-[#525252] dark:text-[#A3A3A3] mt-1">
+              Opens Conversion Wheel
             </p>
           </div>
         </div>
@@ -1446,6 +1448,11 @@ export function QrClipboardBoard({
                   Save Local
                 </a>
               </div>
+            )}
+            {!selectedFile && (
+              <p className="text-[12px] text-[#737373] dark:text-[#8F8F8F] text-center pt-1">
+                Tip: Drag and drop any file anywhere on this page to convert or send.
+              </p>
             )}
           </form>
 
