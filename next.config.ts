@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  outputFileTracingIncludes: {
+    "/api/extension-zip": ["./extension/**/*"],
+  },
   async headers() {
     return [
       {

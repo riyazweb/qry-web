@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ChevronRight, HelpCircle, Info, Moon, Trash2 } from "lucide-react";
+import { ChevronRight, HelpCircle, Info, Moon, Puzzle, Trash2 } from "lucide-react";
 import { useQryBoard } from "@/components/QryBoardProvider";
 
 export default function SettingsPage() {
@@ -65,6 +65,24 @@ export default function SettingsPage() {
           </div>
           <ChevronRight className="w-4 h-4 text-[#737373]" />
         </button>
+
+        <Link
+          href="/extension"
+          className="px-4 py-3.5 min-h-[52px] flex items-center justify-between gap-4 hover:bg-[#FAFAFA] dark:hover:bg-[#171717] transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <Puzzle className="w-4 h-4 text-[#525252] dark:text-[#A3A3A3] shrink-0" />
+            <div>
+              <h2 className="font-medium text-[#0A0A0A] dark:text-[#EDEDED] text-[14px]">
+                Chrome Extension
+              </h2>
+              <p className="text-[12px] text-[#525252] dark:text-[#A3A3A3]">
+                Download the unpacked extension ZIP and install guide
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-[#737373]" />
+        </Link>
 
         <Link
           href="/how-to-use?from=settings"

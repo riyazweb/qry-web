@@ -9,6 +9,7 @@ import {
   Settings,
   HelpCircle,
   QrCode,
+  Puzzle,
   User,
 } from "lucide-react";
 import { useQryBoard } from "@/components/QryBoardProvider";
@@ -24,6 +25,7 @@ const KNOWN_TOP_ROUTES = new Set([
   "/history",
   "/devices",
   "/how-to-use",
+  "/extension",
   "/settings",
   "/about",
 ]);
@@ -154,6 +156,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {targetUsername || "Select user"}
               </span>
             </button>
+
+            <Link
+              href="/extension"
+              className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 min-h-[36px] rounded-md text-[13px] font-medium transition-colors ${
+                pathname === "/extension"
+                  ? "bg-[#3122DD] dark:bg-[#4F46E5] text-white"
+                  : "text-[#525252] dark:text-[#A3A3A3] hover:text-[#0A0A0A] dark:hover:text-[#EDEDED] hover:bg-[#FAFAFA] dark:hover:bg-[#171717]"
+              }`}
+            >
+              <Puzzle className="w-4 h-4" />
+              <span>Extension</span>
+            </Link>
 
             <Link
               href="/how-to-use"
