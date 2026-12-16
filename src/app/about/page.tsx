@@ -48,7 +48,7 @@ export default function AboutPage() {
               Developer
             </div>
             <span className="text-sm font-semibold text-[#14122B] dark:text-white">
-              Riyaz (riyazweb)
+              mdriyaz
             </span>
           </div>
 
@@ -58,12 +58,12 @@ export default function AboutPage() {
               GitHub Repository
             </div>
             <a
-              href="https://github.com/riyazweb/qry-board"
+              href="https://github.com/riyazweb/qry-web"
               target="_blank"
               rel="noopener noreferrer"
               className="text-sm font-medium text-[#3122DD] hover:text-[#2518BC] dark:text-[#A5B4FC] dark:hover:text-white inline-flex items-center gap-1 underline underline-offset-2 break-all"
             >
-              https://github.com/riyazweb/qry-board
+              https://github.com/riyazweb/qry-web
               <ExternalLink className="w-3.5 h-3.5 shrink-0" />
             </a>
           </div>

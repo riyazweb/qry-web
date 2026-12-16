@@ -156,9 +156,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 py-5 sm:py-6 pb-24 md:pb-10">
+      <main className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 py-5 sm:py-6 pb-24 md:pb-6">
         {children}
       </main>
+
+      {/* Subtle Developer Footer */}
+      <footer className="hidden md:block py-3 text-center text-xs text-slate-500 dark:text-zinc-400">
+        Developed by{" "}
+        <Link
+          href="/about"
+          className="font-semibold text-[#3122DD] dark:text-[#A5B4FC] hover:underline"
+        >
+          mdriyaz
+        </Link>
+      </footer>
 
       {/* Mobile & Extension Bottom Navigation Tabs (Home, History, Devices) */}
       <nav
