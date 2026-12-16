@@ -1,0 +1,172 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    /* Exact palette sampled from QRY logo (#3122DD) + crisp white */
+    --bg-canvas: #f5f5ff;
+    --bg-surface: #ffffff;
+    --bg-subtle: #eeeeff;
+    --border-soft: #dedcff;
+    --accent-primary: #3122dd;
+    --accent-primary-hover: #2518bc;
+    --accent-lime: #a3e635;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: #14122b;
+    transition: background-color 240ms ease, color 240ms ease;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .dark body {
+    background-color: #121316;
+    color: #f3f4f6;
+  }
+}
+
+/* Smooth fade-out text preview matching original QR Clipboard */
+.preview-text {
+  max-height: 68px;
+  overflow: hidden;
+  position: relative;
+  white-space: pre-line;
+  word-break: break-word;
+  text-overflow: ellipsis;
+}
+
+.preview-text::after {
+  content: "...";
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  padding-left: 24px;
+  padding-right: 6px;
+  background: linear-gradient(to right, transparent, #ffffff 55%);
+}
+
+.dark .preview-text::after {
+  background: linear-gradient(to right, transparent, #181920 55%);
+}
+
+/* Markdown styles for AI Text Generation preview */
+.prose-qry {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  line-height: 1.6;
+}
+.prose-qry h1 {
+  font-size: 1.45em;
+  margin-top: 0.7em;
+  margin-bottom: 0.45em;
+  font-weight: 700;
+}
+.prose-qry h2 {
+  font-size: 1.25em;
+  margin-top: 0.65em;
+  margin-bottom: 0.4em;
+  font-weight: 700;
+}
+.prose-qry h3,
+.prose-qry h4 {
+  font-size: 1.08em;
+  margin-top: 0.6em;
+  margin-bottom: 0.35em;
+  font-weight: 600;
+}
+.prose-qry p {
+  margin-top: 0.45em;
+  margin-bottom: 0.45em;
+}
+.prose-qry ul,
+.prose-qry ol {
+  padding-left: 1.5em;
+  margin-top: 0.45em;
+  margin-bottom: 0.45em;
+}
+.prose-qry ul li {
+  list-style-type: disc;
+}
+.prose-qry ol li {
+  list-style-type: decimal;
+}
+.prose-qry code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  background-color: #eeeeff;
+  color: #3122dd;
+  padding: 0.12em 0.35em;
+  border-radius: 4px;
+  font-size: 0.88em;
+}
+.dark .prose-qry code {
+  background-color: #25243b;
+  color: #a5b4fc;
+}
+.prose-qry pre {
+  background-color: #f5f5ff;
+  border: 1px solid #dedcff;
+  padding: 0.75em;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin-top: 0.5em;
+  margin-bottom: 0.5em;
+}
+.dark .prose-qry pre {
+  background-color: #16171d;
+  border-color: #2e303c;
+}
+.prose-qry pre code {
+  background-color: transparent;
+  color: inherit;
+  padding: 0;
+}
+.prose-qry blockquote {
+  border-left: 3px solid #3122dd;
+  padding-left: 0.9em;
+  font-style: italic;
+  margin-top: 0.5em;
+  margin-bottom: 0.5em;
+  opacity: 0.9;
+}
+.prose-qry a {
+  color: #3122dd;
+  text-decoration: underline;
+}
+.dark .prose-qry a {
+  color: #818cf8;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-slide {
+  animation: fadeSlideUp 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(49, 34, 221, 0.24);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(49, 34, 221, 0.45);
+}
