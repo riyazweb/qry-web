@@ -29,7 +29,8 @@ QryBoard is a three-part cross-device sharing system built for fast everyday han
   <img src="https://github.com/user-attachments/assets/518efd60-bfaa-4b28-925a-97f181f33296" width="30%" />
   <img src="https://github.com/user-attachments/assets/19ec6cbb-dd60-42c5-a858-4263e944dead" width="30%" />
 </p>
-3. **Web App (`qry-web`)** — Live clipboard board with QR pairing, built-in PDF/media/code viewer, drag-and-drop radial file converter, AI text tools, and history.
+
+3. **Web App (`qry-web`) ** — Live clipboard board with QR pairing, built-in PDF/media/code viewer, drag-and-drop radial file converter, AI text tools, and history.
 <img width="1582" height="851" alt="image" src="https://github.com/user-attachments/assets/15c9afed-4b80-482f-b82e-5e9d4dedbf8e" />
 
 <img width="1862" height="857" alt="image" src="https://github.com/user-attachments/assets/ac29fdd0-6bb3-4508-a28e-42f7a5f66553" />
