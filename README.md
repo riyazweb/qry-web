@@ -174,7 +174,7 @@ All endpoints support CORS (`Access-Control-Allow-Origin: *`).
 | `/upload/:username` | `POST` | Temporary web file upload (`multipart/form-data`, 2-minute TTL) |
 | `/files/:filename` | `GET` | Serves file binary (`?download=1` triggers `Content-Disposition: attachment`) |
 | `/clear/:username` | `DELETE` | Clears all clips and files for a user board |
-| `/generate/:prompt` & `/api/generate` | `GET` / `POST` | Smart Markdown text transformation (`GEMINI_API_KEY` / `OPENAI_API_KEY` or built-in analyzer) |
+| `/generate/:prompt` & `/api/generate` | `GET` / `POST` | Built-in Markdown text formatter and analyzer |
 | `/api/extension-zip` | `GET` | Downloads `qryboard-chrome-extension.zip` |
 
 ---
@@ -204,7 +204,6 @@ Open `http://localhost:3000`.
 | Variable | Purpose |
 | :--- | :--- |
 | `BLOB_READ_WRITE_TOKEN` | Persists uploaded file binaries in **Vercel Blob** across serverless instances |
-| `GEMINI_API_KEY` / `OPENAI_API_KEY` | Enables external LLM output in the AI Text Generation modal |
 | `NEXT_PUBLIC_CHROME_WEB_STORE_URL` | Displays a direct **Add to Chrome** store button on `/extension` |
 
 ---

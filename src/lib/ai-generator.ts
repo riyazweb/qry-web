@@ -1,62 +1,3 @@
-async function tryGemini(prompt: string): Promise<string | null> {
-  const apiKey =
-    process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-  if (!apiKey) return null;
-
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-        }),
-      }
-    );
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-      }>;
-    };
-    const text = data.candidates?.[0]?.content?.parts
-      ?.map((p) => p.text || "")
-      .join("")
-      .trim();
-    return text || null;
-  } catch {
-    return null;
-  }
-}
-
-async function tryOpenAI(prompt: string): Promise<string | null> {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) return null;
-
-  try {
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: "gpt-4o-mini",
-        messages: [{ role: "user", content: prompt }],
-      }),
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const text = data.choices?.[0]?.message?.content?.trim();
-    return text || null;
-  } catch {
-    return null;
-  }
-}
-
 function splitPromptAndContent(combined: string): {
   instruction: string;
   content: string;
@@ -161,8 +102,6 @@ function buildLocalMarkdownResponse(combinedPrompt: string): string {
     `- **Lines:** ${lines.length}`,
     urls.length ? `- **Detected URLs:** ${urls.map((u) => `[${u}](${u})`).join(", ")}` : "",
     emails.length ? `- **Detected Emails:** ${emails.join(", ")}` : "",
-    "",
-    "> *Tip: Set `GEMINI_API_KEY` or `OPENAI_API_KEY` in `.env.local` for full generative AI responses.*",
   ]
     .filter((line) => line !== "")
     .join("\n");
@@ -173,12 +112,6 @@ export async function generateSmartText(prompt: string): Promise<string> {
   if (!trimmed) {
     return "No prompt provided.";
   }
-
-  const geminiResult = await tryGemini(trimmed);
-  if (geminiResult) return geminiResult;
-
-  const openAIResult = await tryOpenAI(trimmed);
-  if (openAIResult) return openAIResult;
 
   return buildLocalMarkdownResponse(trimmed);
 }
