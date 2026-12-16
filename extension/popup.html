@@ -2,68 +2,101 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>QryBoard Extension</title>
+  <title>QryBoard</title>
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { width: 380px; min-height: 520px; margin: 0; padding: 14px; background: #F5F5FF; color: #14122B; }
-    .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-    .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; }
-    .brand img { width: 30px; height: 30px; border-radius: 999px; }
-    .brand span { color: #3122DD; }
-    .card { background: #FFFFFF; border: 1px solid #DEDCFF; border-radius: 14px; padding: 12px; margin-bottom: 10px; }
-    label { display: block; font-size: 11px; font-weight: 600; color: #52526B; margin-bottom: 4px; }
-    input, textarea { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid #DEDCFF; background: #F5F5FF; font-size: 13px; color: #14122B; outline: none; }
-    input:focus, textarea:focus { border-color: #3122DD; }
-    .row { display: flex; gap: 8px; margin-bottom: 8px; }
-    .btn { border: none; border-radius: 10px; padding: 8px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
-    .btn-primary { background: #3122DD; color: #FFFFFF; }
-    .btn-primary:hover { background: #2518BC; }
-    .btn-soft { background: #EEEEFF; color: #3122DD; }
-    .clips { max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
-    .clip { background: #F5F5FF; border: 1px solid #DEDCFF; border-radius: 10px; padding: 8px 10px; font-size: 12px; }
-    .clip-id { font-family: monospace; font-size: 11px; color: #3122DD; font-weight: 600; margin-bottom: 4px; }
-    .clip-actions { display: flex; gap: 10px; margin-top: 6px; }
-    .link-btn { background: none; border: none; padding: 0; color: #3122DD; font-size: 11px; font-weight: 600; cursor: pointer; }
-    .status { font-size: 11px; color: #3122DD; margin-top: 6px; min-height: 14px; }
+    html, body {
+      width: 420px;
+      height: 600px;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: #FFFFFF;
+      color: #0A0A0A;
+      display: flex;
+      flex-direction: column;
+    }
+    .topbar {
+      height: 40px;
+      padding: 0 10px;
+      border-bottom: 1px solid #E5E5E5;
+      background: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #0A0A0A;
+    }
+    .brand img {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn {
+      height: 28px;
+      padding: 0 9px;
+      border-radius: 6px;
+      border: 1px solid #E5E5E5;
+      background: #FAFAFA;
+      color: #0A0A0A;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover {
+      border-color: #3122DD;
+      color: #3122DD;
+    }
+    .btn-primary {
+      background: #3122DD;
+      border-color: #3122DD;
+      color: #FFFFFF;
+    }
+    .btn-primary:hover {
+      background: #2518BC;
+      color: #FFFFFF;
+    }
+    iframe {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #FFFFFF;
+    }
   </style>
 </head>
 <body>
-  <div class="header">
+  <div class="topbar">
     <div class="brand">
       <img src="icon.png" alt="QryBoard" />
-      <div>Qry<span>Board</span></div>
+      <span>QryBoard</span>
     </div>
-    <button id="open-full" class="btn btn-soft">Open Web</button>
+    <div class="actions">
+      <button id="send-tab-btn" class="btn" title="Send active tab URL">Tab URL</button>
+      <button id="sidepanel-btn" class="btn btn-primary" title="Pin to Chrome Side Panel">Side Panel</button>
+      <button id="reload-btn" class="btn" title="Reload">↻</button>
+      <button id="open-tab-btn" class="btn" title="Open in full tab">↗</button>
+    </div>
   </div>
-
-  <div class="card">
-    <div class="row">
-      <div style="flex:1">
-        <label for="server-url">Server URL</label>
-        <input id="server-url" type="text" placeholder="http://localhost:3000" />
-      </div>
-      <div style="width:120px">
-        <label for="username">Username</label>
-        <input id="username" type="text" placeholder="Enter username" />
-      </div>
-    </div>
-    <label for="text-input">Send Text to Clipboard</label>
-    <textarea id="text-input" rows="3" placeholder="Type or paste text..."></textarea>
-    <div class="row" style="margin-top:8px; margin-bottom:0; justify-content:space-between; align-items:center;">
-      <button id="send-tab" class="btn btn-soft">Use Tab URL</button>
-      <button id="send-btn" class="btn btn-primary">Send</button>
-    </div>
-    <div id="status" class="status"></div>
-  </div>
-
-  <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-      <strong style="font-size:13px;">Recent Clips</strong>
-      <button id="refresh-btn" class="link-btn">Refresh</button>
-    </div>
-    <div id="clips" class="clips">Loading…</div>
-  </div>
-
+  <iframe
+    id="qry-frame"
+    src="https://qryboard.vercel.app/"
+    allow="clipboard-read; clipboard-write"
+    title="QryBoard Web"
+  ></iframe>
   <script src="popup.js"></script>
 </body>
 </html>

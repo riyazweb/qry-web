@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>QryBoard Side Panel</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    html, body {
+      width: 100%;
+      height: 100vh;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+    }
+    .topbar {
+      height: 38px;
+      padding: 0 10px;
+      border-bottom: 1px solid #E5E5E5;
+      background: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #0A0A0A;
+    }
+    .brand img {
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+    }
+    .actions { display: flex; gap: 5px; }
+    .btn {
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px solid #E5E5E5;
+      background: #FAFAFA;
+      color: #0A0A0A;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: #3122DD; color: #3122DD; }
+    iframe {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <img src="icon.png" alt="QryBoard" />
+      <span>QryBoard</span>
+    </div>
+    <div class="actions">
+      <button id="send-tab-btn" class="btn">Tab URL</button>
+      <button id="reload-btn" class="btn">↻</button>
+      <button id="open-tab-btn" class="btn">↗</button>
+    </div>
+  </div>
+  <iframe
+    id="qry-frame"
+    src="https://qryboard.vercel.app/"
+    allow="clipboard-read; clipboard-write"
+    title="QryBoard Web Side Panel"
+  ></iframe>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

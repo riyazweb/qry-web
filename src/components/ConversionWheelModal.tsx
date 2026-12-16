@@ -15,13 +15,12 @@ interface ConversionWheelModalProps {
   onClose: () => void;
 }
 
-const SIZE = 380;
+const SIZE = 368;
 const CX = SIZE / 2;
 const CY = SIZE / 2;
-const INNER_R = 68;
-const OUTER_R = 172;
-const CORNER_R = 10;
-const ACTIVE_PUSH = 10;
+const INNER_R = 64;
+const OUTER_R = 166;
+const ACTIVE_PUSH = 4;
 
 function polar(cx: number, cy: number, r: number, angleDeg: number) {
   const rad = ((angleDeg - 90) * Math.PI) / 180;
@@ -31,53 +30,25 @@ function polar(cx: number, cy: number, r: number, angleDeg: number) {
   };
 }
 
-function describeRoundedSector(
+function describeCircularSector(
   cx: number,
   cy: number,
   innerR: number,
   outerR: number,
   startDeg: number,
-  endDeg: number,
-  cr: number
+  endDeg: number
 ): string {
-  const outerCornerDeg = Math.min(
-    (cr / outerR) * (180 / Math.PI),
-    (endDeg - startDeg) / 3
-  );
-  const innerCornerDeg = Math.min(
-    (cr / innerR) * (180 / Math.PI),
-    (endDeg - startDeg) / 3
-  );
-
-  const outerStart = polar(cx, cy, outerR, startDeg + outerCornerDeg);
-  const outerEnd = polar(cx, cy, outerR, endDeg - outerCornerDeg);
-  const sharpOuterEnd = polar(cx, cy, outerR, endDeg);
-  const sideEndOuter = polar(cx, cy, outerR - cr, endDeg);
-
-  const sideEndInner = polar(cx, cy, innerR + cr, endDeg);
-  const sharpInnerEnd = polar(cx, cy, innerR, endDeg);
-  const innerEnd = polar(cx, cy, innerR, endDeg - innerCornerDeg);
-
-  const innerStart = polar(cx, cy, innerR, startDeg + innerCornerDeg);
-  const sharpInnerStart = polar(cx, cy, innerR, startDeg);
-  const sideStartInner = polar(cx, cy, innerR + cr, startDeg);
-
-  const sideStartOuter = polar(cx, cy, outerR - cr, startDeg);
-  const sharpOuterStart = polar(cx, cy, outerR, startDeg);
-
-  const outerLargeArc = endDeg - startDeg - outerCornerDeg * 2 > 180 ? 1 : 0;
-  const innerLargeArc = endDeg - startDeg - innerCornerDeg * 2 > 180 ? 1 : 0;
+  const p1 = polar(cx, cy, outerR, startDeg);
+  const p2 = polar(cx, cy, outerR, endDeg);
+  const p3 = polar(cx, cy, innerR, endDeg);
+  const p4 = polar(cx, cy, innerR, startDeg);
+  const largeArc = endDeg - startDeg > 180 ? 1 : 0;
 
   return [
-    `M ${outerStart.x.toFixed(2)} ${outerStart.y.toFixed(2)}`,
-    `A ${outerR} ${outerR} 0 ${outerLargeArc} 1 ${outerEnd.x.toFixed(2)} ${outerEnd.y.toFixed(2)}`,
-    `Q ${sharpOuterEnd.x.toFixed(2)} ${sharpOuterEnd.y.toFixed(2)} ${sideEndOuter.x.toFixed(2)} ${sideEndOuter.y.toFixed(2)}`,
-    `L ${sideEndInner.x.toFixed(2)} ${sideEndInner.y.toFixed(2)}`,
-    `Q ${sharpInnerEnd.x.toFixed(2)} ${sharpInnerEnd.y.toFixed(2)} ${innerEnd.x.toFixed(2)} ${innerEnd.y.toFixed(2)}`,
-    `A ${innerR} ${innerR} 0 ${innerLargeArc} 0 ${innerStart.x.toFixed(2)} ${innerStart.y.toFixed(2)}`,
-    `Q ${sharpInnerStart.x.toFixed(2)} ${sharpInnerStart.y.toFixed(2)} ${sideStartInner.x.toFixed(2)} ${sideStartInner.y.toFixed(2)}`,
-    `L ${sideStartOuter.x.toFixed(2)} ${sideStartOuter.y.toFixed(2)}`,
-    `Q ${sharpOuterStart.x.toFixed(2)} ${sharpOuterStart.y.toFixed(2)} ${outerStart.x.toFixed(2)} ${outerStart.y.toFixed(2)}`,
+    `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
+    `A ${outerR} ${outerR} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
+    `L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)}`,
+    `A ${innerR} ${innerR} 0 ${largeArc} 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)}`,
     "Z",
   ].join(" ");
 }
@@ -125,7 +96,6 @@ export function ConversionWheelModal({
   if (!file || options.length === 0) return null;
 
   const sliceSpan = 360 / options.length;
-  const gapDeg = options.length >= 6 ? 2.6 : 3.4;
   const activeOption = options[activeIndex] ?? options[0];
   const shortBadge = getShortTypeBadge(file);
 
@@ -154,7 +124,7 @@ export function ConversionWheelModal({
       onClick={() => {
         if (!converting) onClose();
       }}
-      className="fixed inset-0 z-[110] bg-black/40 backdrop-blur-sm flex flex-col items-center justify-center p-4 select-none"
+      className="fixed inset-0 z-[110] bg-black/45 backdrop-blur-xs flex flex-col items-center justify-center p-4 select-none"
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -164,31 +134,37 @@ export function ConversionWheelModal({
           ref={wheelRef}
           viewBox={`0 0 ${SIZE} ${SIZE}`}
           onPointerMove={handlePointerMove}
-          className="w-[min(90vw,380px)] h-[min(90vw,380px)] overflow-visible"
+          className="w-[min(88vw,368px)] h-[min(88vw,368px)] overflow-visible"
           style={{
-            filter: "drop-shadow(0 18px 38px rgba(10, 10, 20, 0.22))",
+            filter: "drop-shadow(0 16px 36px rgba(10, 10, 20, 0.24))",
           }}
         >
+          {/* Perfect Outer Ring Backing */}
+          <circle
+            cx={CX}
+            cy={CY}
+            r={OUTER_R}
+            fill="#FFFFFF"
+            stroke="#E5E5E5"
+            strokeWidth="1.5"
+          />
+
+          {/* Non-active slices first, active slice on top for clean border overlap */}
           {options.map((opt, idx) => {
             const centerAngle = idx * sliceSpan;
-            const startDeg = centerAngle - sliceSpan / 2 + gapDeg / 2;
-            const endDeg = centerAngle + sliceSpan / 2 - gapDeg / 2;
+            const startDeg = centerAngle - sliceSpan / 2;
+            const endDeg = centerAngle + sliceSpan / 2;
             const isActive = idx === activeIndex;
+            if (isActive) return null;
 
-            const midRad = ((centerAngle - 90) * Math.PI) / 180;
-            const offsetX = isActive ? Math.cos(midRad) * ACTIVE_PUSH : 0;
-            const offsetY = isActive ? Math.sin(midRad) * ACTIVE_PUSH : 0;
-
-            const pathD = describeRoundedSector(
+            const pathD = describeCircularSector(
               CX,
               CY,
               INNER_R,
               OUTER_R,
               startDeg,
-              endDeg,
-              CORNER_R
+              endDeg
             );
-
             const labelPos = polar(
               CX,
               CY,
@@ -210,26 +186,23 @@ export function ConversionWheelModal({
                 onMouseEnter={() => {
                   if (!converting) setActiveIndex(idx);
                 }}
-                style={{
-                  transform: `translate(${offsetX.toFixed(2)}px, ${offsetY.toFixed(2)}px)`,
-                  transition: "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)",
-                }}
                 className="cursor-pointer"
               >
                 <path
                   d={pathD}
-                  fill={isActive ? "#3122DD" : "#F8F8FA"}
-                  stroke={isActive ? "#FFFFFF" : "#E5E5EA"}
-                  strokeWidth={isActive ? 2 : 1.25}
-                  style={{ transition: "fill 140ms ease, stroke 140ms ease" }}
+                  fill="#FAFAFA"
+                  stroke="#E5E5E5"
+                  strokeWidth="1.5"
+                  strokeLinejoin="miter"
+                  style={{ transition: "fill 120ms ease" }}
                 />
                 <text
                   x={labelPos.x}
                   y={opt.sublabel ? labelPos.y - 3 : labelPos.y + 5}
                   textAnchor="middle"
-                  fill={isActive ? "#FFFFFF" : "#14122B"}
-                  fontSize="14"
-                  fontWeight="700"
+                  fill="#0A0A0A"
+                  fontSize="13.5"
+                  fontWeight="600"
                   letterSpacing="0.02em"
                   style={{ pointerEvents: "none" }}
                 >
@@ -238,9 +211,9 @@ export function ConversionWheelModal({
                 {opt.sublabel && (
                   <text
                     x={labelPos.x}
-                    y={labelPos.y + 13}
+                    y={labelPos.y + 12}
                     textAnchor="middle"
-                    fill={isActive ? "#E0DEFF" : "#666677"}
+                    fill="#666666"
                     fontSize="10"
                     fontWeight="500"
                     style={{ pointerEvents: "none" }}
@@ -252,22 +225,94 @@ export function ConversionWheelModal({
             );
           })}
 
-          {/* Crisp Round Center Hub */}
+          {/* Render active slice last so its clean stroke sits crisp on top */}
+          {(() => {
+            const idx = activeIndex;
+            const opt = options[idx];
+            if (!opt) return null;
+            const centerAngle = idx * sliceSpan;
+            const startDeg = centerAngle - sliceSpan / 2;
+            const endDeg = centerAngle + sliceSpan / 2;
+            const midRad = ((centerAngle - 90) * Math.PI) / 180;
+            const offsetX = Math.cos(midRad) * ACTIVE_PUSH;
+            const offsetY = Math.sin(midRad) * ACTIVE_PUSH;
+
+            const pathD = describeCircularSector(
+              CX,
+              CY,
+              INNER_R,
+              OUTER_R,
+              startDeg,
+              endDeg
+            );
+            const labelPos = polar(
+              CX,
+              CY,
+              (INNER_R + OUTER_R) / 2,
+              centerAngle
+            );
+
+            return (
+              <g
+                key={`active-${opt.id}`}
+                role="button"
+                tabIndex={0}
+                aria-label={`Convert to ${opt.label}${
+                  opt.sublabel ? ` (${opt.sublabel})` : ""
+                }`}
+                onClick={() => {
+                  if (!converting) onSelectTarget(opt.id);
+                }}
+                style={{
+                  transform: `translate(${offsetX.toFixed(2)}px, ${offsetY.toFixed(2)}px)`,
+                  transition: "transform 160ms cubic-bezier(0.22, 1, 0.36, 1)",
+                }}
+                className="cursor-pointer"
+              >
+                <path
+                  d={pathD}
+                  fill="#3122DD"
+                  stroke="#FFFFFF"
+                  strokeWidth="2"
+                  strokeLinejoin="miter"
+                />
+                <text
+                  x={labelPos.x}
+                  y={opt.sublabel ? labelPos.y - 3 : labelPos.y + 5}
+                  textAnchor="middle"
+                  fill="#FFFFFF"
+                  fontSize="14"
+                  fontWeight="700"
+                  letterSpacing="0.02em"
+                  style={{ pointerEvents: "none" }}
+                >
+                  {opt.label}
+                </text>
+                {opt.sublabel && (
+                  <text
+                    x={labelPos.x}
+                    y={labelPos.y + 12}
+                    textAnchor="middle"
+                    fill="#E0DEFF"
+                    fontSize="10"
+                    fontWeight="500"
+                    style={{ pointerEvents: "none" }}
+                  >
+                    {opt.sublabel}
+                  </text>
+                )}
+              </g>
+            );
+          })()}
+
+          {/* Exact Concentric Inner Hub */}
           <circle
             cx={CX}
             cy={CY}
-            r={INNER_R - 6}
+            r={INNER_R}
             fill="#FFFFFF"
-            stroke="#E5E5EA"
+            stroke="#E5E5E5"
             strokeWidth="1.5"
-          />
-          <circle
-            cx={CX}
-            cy={CY}
-            r={INNER_R - 10}
-            fill="none"
-            stroke="#F2F2F7"
-            strokeWidth="1"
           />
 
           <text
@@ -275,14 +320,14 @@ export function ConversionWheelModal({
             y={CY - 12}
             textAnchor="middle"
             fill="#0A0A0A"
-            fontSize="15"
+            fontSize="14"
             fontWeight="700"
           >
             {converting ? "Converting…" : `1 ${shortBadge}`}
           </text>
           <text
             x={CX}
-            y={CY + 7}
+            y={CY + 6}
             textAnchor="middle"
             fill="#3122DD"
             fontSize="12"
@@ -292,7 +337,7 @@ export function ConversionWheelModal({
           </text>
           <text
             x={CX}
-            y={CY + 24}
+            y={CY + 23}
             textAnchor="middle"
             fill="#737373"
             fontSize="10"
@@ -302,7 +347,7 @@ export function ConversionWheelModal({
           </text>
         </svg>
 
-        <div className="mt-3 flex items-center gap-2 px-3 py-1.5 rounded-full bg-white dark:bg-[#171717] border border-[#E5E5E5] dark:border-[#262626] shadow-sm">
+        <div className="mt-4 flex items-center gap-2 px-3 py-1.5 rounded-full bg-white dark:bg-[#171717] border border-[#E5E5E5] dark:border-[#262626] shadow-sm">
           <span className="text-[12px] font-mono text-[#0A0A0A] dark:text-[#EDEDED] max-w-[260px] truncate">
             {file.name}
           </span>

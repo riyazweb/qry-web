@@ -2,15 +2,31 @@
   "manifest_version": 3,
   "name": "QryBoard - QR Clipboard",
   "version": "1.0.0",
-  "description": "Send text, links, and files between your browser and phone with QryBoard.",
+  "description": "Open QryBoard (https://qryboard.vercel.app/) right from Chrome's toolbar popup or side panel.",
   "action": {
     "default_popup": "popup.html",
+    "default_title": "Open QryBoard",
     "default_icon": {
+      "16": "icon.png",
+      "48": "icon.png",
       "128": "icon.png"
     }
   },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
   "icons": {
+    "16": "icon.png",
+    "48": "icon.png",
     "128": "icon.png"
   },
-  "permissions": ["storage", "activeTab", "clipboardWrite"]
+  "permissions": [
+    "sidePanel",
+    "activeTab",
+    "clipboardRead",
+    "clipboardWrite"
+  ],
+  "host_permissions": [
+    "https://qryboard.vercel.app/*"
+  ]
 }
