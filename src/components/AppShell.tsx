@@ -79,18 +79,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F5F5FF] dark:bg-[#0A0A0A] text-[#0A0A0A] dark:text-[#EDEDED]">
-      {/* 1-Second #792143 Splash Screen on Every Open */}
+      {/* 1-Second #3122DD Splash Screen on Every Open */}
       {showSplash && (
         <div
           aria-label="Loading QryBoard"
-          className="fixed inset-0 z-[300] bg-[#792143] flex flex-col items-center justify-center p-6"
+          className="fixed inset-0 z-[300] bg-[#3122DD] flex flex-col items-center justify-center p-6"
         >
           <img
             src="/qry-logo.png"
             alt="QryBoard logo"
-            className="w-24 h-24 rounded-full shadow-xl"
+            className="w-44 h-44 sm:w-56 sm:h-56 rounded-full"
           />
-          <p className="mt-4 text-white text-xl font-bold tracking-tight">
+          <p className="mt-5 text-white text-2xl sm:text-3xl font-bold tracking-tight">
             QryBoard
           </p>
         </div>
