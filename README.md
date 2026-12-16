@@ -24,11 +24,11 @@ Move text, links, photos, PDFs, and files between your Android phone and any com
 QryBoard is a three-part cross-device sharing system built for fast everyday handoffs between mobile and desktop:
 
 1. **Android App** — Scan a QR code once, or share text and files straight from any app, notification shortcut, or selection menu.
- 
-<img width="786" height="1600" alt="WhatsApp Image 2026-12-16 at 6 40 48 PM" src="https://github.com/user-attachments/assets/b0d308f3-e940-4899-a71f-7557f831467b" />
-  <img width="786" height="1600" alt="WhatsApp Image 2026-12-16 at 6 40 04 PM (1)" src="https://github.com/user-attachments/assets/518efd60-bfaa-4b28-925a-97f181f33296" />
-<img width="786" height="1600" alt="WhatsApp Image 2026-12-16 at 6 40 04 PM (2)" src="https://github.com/user-attachments/assets/19ec6cbb-dd60-42c5-a858-4263e944dead" />
-
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/b0d308f3-e940-4899-a71f-7557f831467b" width="30%" />
+  <img src="https://github.com/user-attachments/assets/518efd60-bfaa-4b28-925a-97f181f33296" width="30%" />
+  <img src="https://github.com/user-attachments/assets/19ec6cbb-dd60-42c5-a858-4263e944dead" width="30%" />
+</p>
 3. **Web App (`qry-web`)** — Live clipboard board with QR pairing, built-in PDF/media/code viewer, drag-and-drop radial file converter, AI text tools, and history.
 <img width="1582" height="851" alt="image" src="https://github.com/user-attachments/assets/15c9afed-4b80-482f-b82e-5e9d4dedbf8e" />
 
