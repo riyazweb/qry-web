@@ -2,14 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  CheckCircle2,
-  Edit3,
-  Info,
-  Laptop,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { Edit3, Info, Laptop, Plus, Trash2 } from "lucide-react";
 import { useQryBoard } from "@/components/QryBoardProvider";
 import type { SavedDevice } from "@/lib/qry-types";
 
@@ -51,10 +44,7 @@ export default function DevicesPage() {
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!nameInput.trim() || !usernameInput.trim() || !clipIdInput.trim()) {
-      showToast(
-        "Please fill out Device Name, Username, and Fixed Clip ID.",
-        "error"
-      );
+      showToast("Fill out Device Name, Username, and Fixed Clip ID.", "error");
       return;
     }
     saveDevice({
@@ -65,7 +55,7 @@ export default function DevicesPage() {
     });
     setDialogOpen(false);
     showToast(
-      editingDevice ? "Device target updated" : "Device target saved",
+      editingDevice ? "Device target updated." : "Device target saved.",
       "success"
     );
   };
@@ -77,34 +67,35 @@ export default function DevicesPage() {
   };
 
   return (
-    <div className="space-y-5 animate-fade-slide">
+    <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-[#EEEEFF] dark:bg-[#25243B] text-[#3122DD] dark:text-[#A5B4FC] flex items-center justify-center">
-            <Laptop className="w-5 h-5" />
-          </div>
-          <h1 className="text-2xl font-bold text-[#14122B] dark:text-white">
+        <div className="flex items-center gap-2">
+          <h1 className="text-[20px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED]">
             Saved Devices
           </h1>
+          <span className="text-[12px] font-mono tabular-nums px-1.5 py-0.5 rounded border border-[#E5E5E5] dark:border-[#262626] text-[#525252] dark:text-[#A3A3A3]">
+            {devices.length}
+          </span>
         </div>
 
         <button
           type="button"
           onClick={openAddDialog}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#3122DD] hover:bg-[#2518BC] text-white text-sm font-semibold shadow-sm shadow-[#3122DD]/20 transition-colors"
+          className="inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-md bg-[#3122DD] hover:bg-[#2518BC] text-white text-[13px] font-semibold transition-colors"
         >
           <Plus className="w-4 h-4" />
           Add
         </button>
       </div>
 
-      <div className="bg-[#EEEEFF]/80 dark:bg-[#222334] border border-[#DEDCFF] dark:border-[#363858] rounded-2xl p-4 flex items-start gap-3">
-        <Info className="w-5 h-5 text-[#3122DD] dark:text-[#A5B4FC] shrink-0 mt-0.5" />
-        <div className="text-sm">
-          <p className="font-medium text-[#14122B] dark:text-zinc-100">
+      {/* Server Address Hairline Banner */}
+      <div className="border border-[#E5E5E5] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#171717] rounded-lg px-4 py-3 flex items-start gap-2.5">
+        <Info className="w-4 h-4 text-[#525252] dark:text-[#A3A3A3] shrink-0 mt-0.5" />
+        <div className="text-[13px]">
+          <p className="font-medium text-[#0A0A0A] dark:text-[#EDEDED]">
             One QR scan is needed first to save the server address.
           </p>
-          <p className="text-xs text-[#3122DD] dark:text-[#A5B4FC] mt-1 font-mono break-all">
+          <p className="text-[12px] font-mono text-[#525252] dark:text-[#A3A3A3] mt-0.5 break-all">
             {baseUrl
               ? `Server: ${baseUrl}`
               : "Server not set yet — scan any QryBoard QR on Home."}
@@ -113,19 +104,17 @@ export default function DevicesPage() {
       </div>
 
       {devices.length === 0 ? (
-        <div className="bg-white dark:bg-[#1E2026] border border-[#DEDCFF] dark:border-zinc-800 rounded-2xl p-10 text-center shadow-sm">
-          <div className="w-12 h-12 rounded-2xl bg-[#EEEEFF] dark:bg-[#25243B] text-[#3122DD] dark:text-[#A5B4FC] flex items-center justify-center mx-auto mb-3">
-            <Laptop className="w-6 h-6" />
-          </div>
-          <h2 className="text-lg font-semibold text-[#14122B] dark:text-white">
+        <div className="border border-[#E5E5E5] dark:border-[#262626] rounded-lg p-10 text-center bg-white dark:bg-[#0A0A0A]">
+          <Laptop className="w-6 h-6 text-[#737373] dark:text-[#8F8F8F] mx-auto mb-2.5" />
+          <h2 className="text-[15px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED]">
             No saved devices
           </h2>
-          <p className="text-sm text-slate-500 dark:text-zinc-400 max-w-md mx-auto mt-1.5">
+          <p className="text-[13px] text-[#525252] dark:text-[#A3A3A3] max-w-md mx-auto mt-1">
             Save your regular username &amp; clip ID targets for 1-tap switching.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div className="border border-[#E5E5E5] dark:border-[#262626] rounded-lg bg-white dark:bg-[#0A0A0A] divide-y divide-[#E5E5E5] dark:divide-[#262626]">
           {devices.map((device) => {
             const isActive =
               device.username === targetUsername &&
@@ -134,40 +123,35 @@ export default function DevicesPage() {
             return (
               <div
                 key={device.id}
-                onClick={() => handleSelectDevice(device)}
-                className={`cursor-pointer rounded-2xl p-4 border transition-all flex items-center justify-between gap-3 ${
-                  isActive
-                    ? "bg-[#F5F5FF] dark:bg-[#222334] border-[#3122DD] dark:border-[#6356F5] shadow-sm shadow-[#3122DD]/10"
-                    : "bg-white dark:bg-[#1E2026] border-[#DEDCFF] dark:border-zinc-800 hover:border-[#3122DD]/45 dark:hover:border-zinc-700"
-                }`}
+                className="p-3 sm:p-4 flex items-center justify-between gap-3"
               >
-                <div className="min-w-0">
+                <button
+                  type="button"
+                  onClick={() => handleSelectDevice(device)}
+                  className="flex-1 min-w-0 text-left py-1 rounded-md hover:bg-[#FAFAFA] dark:hover:bg-[#171717] px-2 -ml-2 transition-colors"
+                >
                   <div className="flex items-center gap-2">
-                    <h3 className="font-semibold text-[#14122B] dark:text-white truncate">
+                    <span className="text-[14px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED] truncate">
                       {device.name}
-                    </h3>
+                    </span>
                     {isActive && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#3122DD] text-white shrink-0">
-                        <CheckCircle2 className="w-3 h-3" />
+                      <span className="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-[#3122DD] text-white shrink-0">
                         Active
                       </span>
                     )}
                   </div>
-                  <p className="text-xs font-mono text-[#3122DD] dark:text-[#A5B4FC] mt-1 truncate">
+                  <p className="text-[12px] font-mono text-[#525252] dark:text-[#A3A3A3] mt-0.5 truncate">
                     → {device.username}/{device.clipId}
                   </p>
-                </div>
+                </button>
 
-                <div
-                  className="flex items-center gap-1 shrink-0"
-                  onClick={(e) => e.stopPropagation()}
-                >
+                <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
                     onClick={() => openEditDialog(device)}
+                    aria-label={`Edit ${device.name}`}
                     title="Edit"
-                    aria-label="Edit"
-                    className="p-2 rounded-xl text-slate-500 hover:text-[#3122DD] hover:bg-[#EEEEFF] dark:text-zinc-400 dark:hover:text-[#A5B4FC] dark:hover:bg-zinc-800 transition-colors"
+                    className="inline-flex items-center justify-center w-9 h-9 rounded-md text-[#525252] dark:text-[#A3A3A3] hover:text-[#0A0A0A] dark:hover:text-[#EDEDED] hover:bg-[#FAFAFA] dark:hover:bg-[#171717] transition-colors"
                   >
                     <Edit3 className="w-4 h-4" />
                   </button>
@@ -175,11 +159,11 @@ export default function DevicesPage() {
                     type="button"
                     onClick={() => {
                       deleteDevice(device.id);
-                      showToast("Device removed", "info");
+                      showToast("Device removed.", "info");
                     }}
+                    aria-label={`Delete ${device.name}`}
                     title="Delete"
-                    aria-label="Delete"
-                    className="p-2 rounded-xl text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
+                    className="inline-flex items-center justify-center w-9 h-9 rounded-md text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -192,54 +176,72 @@ export default function DevicesPage() {
 
       {dialogOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="device-dialog-title"
           onClick={() => setDialogOpen(false)}
-          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="animate-fade-slide bg-white dark:bg-[#1E2026] border border-[#DEDCFF] dark:border-zinc-800 rounded-2xl w-full max-w-md p-5 shadow-2xl"
+            className="animate-fade-slide bg-white dark:bg-[#171717] border border-[#E5E5E5] dark:border-[#262626] rounded-lg w-full max-w-md p-5 shadow-xl"
           >
-            <h3 className="text-lg font-semibold text-[#14122B] dark:text-white mb-4">
+            <h3
+              id="device-dialog-title"
+              className="text-[16px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED] mb-4"
+            >
               {editingDevice ? "Edit Device Target" : "Add Device Target"}
             </h3>
 
             <form onSubmit={handleSave} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-300 mb-1">
+                <label
+                  htmlFor="device-name"
+                  className="block text-[12px] font-medium text-[#525252] dark:text-[#A3A3A3] mb-1"
+                >
                   Device Name
                 </label>
                 <input
+                  id="device-name"
                   type="text"
                   value={nameInput}
                   onChange={(e) => setNameInput(e.target.value)}
                   placeholder="e.g. Work Laptop"
-                  className="w-full px-3.5 py-2 rounded-xl text-sm bg-[#F5F5FF] dark:bg-zinc-900 border border-[#DEDCFF] dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-[#3122DD] text-slate-900 dark:text-zinc-100"
+                  className="w-full px-3 py-2 min-h-[40px] rounded-md text-base sm:text-[14px] bg-white dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#262626] text-[#0A0A0A] dark:text-[#EDEDED]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-300 mb-1">
+                <label
+                  htmlFor="device-username"
+                  className="block text-[12px] font-medium text-[#525252] dark:text-[#A3A3A3] mb-1"
+                >
                   Username
                 </label>
                 <input
+                  id="device-username"
                   type="text"
                   value={usernameInput}
                   onChange={(e) => setUsernameInput(e.target.value)}
                   placeholder="e.g. riyaz"
-                  className="w-full px-3.5 py-2 rounded-xl text-sm bg-[#F5F5FF] dark:bg-zinc-900 border border-[#DEDCFF] dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-[#3122DD] text-slate-900 dark:text-zinc-100"
+                  className="w-full px-3 py-2 min-h-[40px] rounded-md text-base sm:text-[14px] font-mono bg-white dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#262626] text-[#0A0A0A] dark:text-[#EDEDED]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-300 mb-1">
+                <label
+                  htmlFor="device-clipid"
+                  className="block text-[12px] font-medium text-[#525252] dark:text-[#A3A3A3] mb-1"
+                >
                   Fixed Clip ID
                 </label>
                 <input
+                  id="device-clipid"
                   type="text"
                   value={clipIdInput}
                   onChange={(e) => setClipIdInput(e.target.value)}
                   placeholder="e.g. desk1"
-                  className="w-full px-3.5 py-2 rounded-xl text-sm bg-[#F5F5FF] dark:bg-zinc-900 border border-[#DEDCFF] dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-[#3122DD] text-slate-900 dark:text-zinc-100"
+                  className="w-full px-3 py-2 min-h-[40px] rounded-md text-base sm:text-[14px] font-mono bg-white dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#262626] text-[#0A0A0A] dark:text-[#EDEDED]"
                 />
               </div>
 
@@ -247,13 +249,13 @@ export default function DevicesPage() {
                 <button
                   type="button"
                   onClick={() => setDialogOpen(false)}
-                  className="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800"
+                  className="px-3.5 min-h-[38px] rounded-md text-[13px] font-medium text-[#525252] dark:text-[#A3A3A3] hover:bg-[#FAFAFA] dark:hover:bg-[#262626]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-sm font-semibold bg-[#3122DD] hover:bg-[#2518BC] text-white"
+                  className="px-4 min-h-[38px] rounded-md text-[13px] font-semibold bg-[#3122DD] hover:bg-[#2518BC] text-white"
                 >
                   Save
                 </button>

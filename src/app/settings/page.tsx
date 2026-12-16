@@ -2,14 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import {
-  ChevronRight,
-  HelpCircle,
-  Info,
-  Moon,
-  Settings as SettingsIcon,
-  Trash2,
-} from "lucide-react";
+import { ChevronRight, HelpCircle, Info, Moon, Trash2 } from "lucide-react";
 import { useQryBoard } from "@/components/QryBoardProvider";
 
 export default function SettingsPage() {
@@ -17,27 +10,20 @@ export default function SettingsPage() {
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   return (
-    <div className="max-w-2xl mx-auto space-y-5 animate-fade-slide">
-      <div className="flex items-center gap-2.5">
-        <div className="w-9 h-9 rounded-xl bg-[#EEEEFF] dark:bg-[#25243B] text-[#3122DD] dark:text-[#A5B4FC] flex items-center justify-center">
-          <SettingsIcon className="w-5 h-5" />
-        </div>
-        <h1 className="text-2xl font-bold text-[#14122B] dark:text-white">
-          Settings
-        </h1>
-      </div>
+    <div className="max-w-2xl mx-auto space-y-4">
+      <h1 className="text-[20px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED]">
+        Settings
+      </h1>
 
-      <div className="bg-white dark:bg-[#1E2026] border border-[#DEDCFF] dark:border-zinc-800 rounded-2xl divide-y divide-[#DEDCFF] dark:divide-zinc-800 overflow-hidden shadow-sm">
-        <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-[#EEEEFF] dark:bg-[#25243B] text-[#3122DD] dark:text-[#A5B4FC] flex items-center justify-center shrink-0">
-              <Moon className="w-5 h-5" />
-            </div>
+      <div className="border border-[#E5E5E5] dark:border-[#262626] rounded-lg bg-white dark:bg-[#0A0A0A] divide-y divide-[#E5E5E5] dark:divide-[#262626]">
+        <div className="px-4 py-3.5 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Moon className="w-4 h-4 text-[#525252] dark:text-[#A3A3A3] shrink-0" />
             <div>
-              <h2 className="font-semibold text-[#14122B] dark:text-white text-sm">
+              <h2 className="font-medium text-[#0A0A0A] dark:text-[#EDEDED] text-[14px]">
                 Dark Mode
               </h2>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+              <p className="text-[12px] text-[#525252] dark:text-[#A3A3A3]">
                 Switch between light and dark theme
               </p>
             </div>
@@ -49,12 +35,12 @@ export default function SettingsPage() {
             aria-checked={darkMode}
             aria-label="Dark Mode"
             onClick={() => setDarkMode(!darkMode)}
-            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-[#3122DD] ${
-              darkMode ? "bg-[#3122DD]" : "bg-slate-200 dark:bg-zinc-700"
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+              darkMode ? "bg-[#3122DD]" : "bg-[#D4D4D4] dark:bg-[#404040]"
             }`}
           >
             <span
-              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition duration-200 ${
+              className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-white transition-transform ${
                 darkMode ? "translate-x-5" : "translate-x-0"
               }`}
             />
@@ -64,85 +50,85 @@ export default function SettingsPage() {
         <button
           type="button"
           onClick={() => setConfirmClearOpen(true)}
-          className="w-full p-4 sm:p-5 flex items-center justify-between gap-4 text-left hover:bg-[#F5F5FF] dark:hover:bg-zinc-900/50 transition-colors"
+          className="w-full px-4 py-3.5 min-h-[52px] flex items-center justify-between gap-4 text-left hover:bg-[#FAFAFA] dark:hover:bg-[#171717] transition-colors"
         >
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
-              <Trash2 className="w-5 h-5" />
-            </div>
+          <div className="flex items-center gap-3">
+            <Trash2 className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
             <div>
-              <h2 className="font-semibold text-[#14122B] dark:text-white text-sm">
+              <h2 className="font-medium text-[#0A0A0A] dark:text-[#EDEDED] text-[14px]">
                 Clear History
               </h2>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+              <p className="text-[12px] text-[#525252] dark:text-[#A3A3A3]">
                 Remove all saved send records
               </p>
             </div>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-400" />
+          <ChevronRight className="w-4 h-4 text-[#737373]" />
         </button>
 
         <Link
           href="/how-to-use?from=settings"
-          className="p-4 sm:p-5 flex items-center justify-between gap-4 hover:bg-[#F5F5FF] dark:hover:bg-zinc-900/50 transition-colors"
+          className="px-4 py-3.5 min-h-[52px] flex items-center justify-between gap-4 hover:bg-[#FAFAFA] dark:hover:bg-[#171717] transition-colors"
         >
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-[#EEEEFF] dark:bg-[#25243B] text-[#3122DD] dark:text-[#A5B4FC] flex items-center justify-center shrink-0">
-              <HelpCircle className="w-5 h-5" />
-            </div>
+          <div className="flex items-center gap-3">
+            <HelpCircle className="w-4 h-4 text-[#525252] dark:text-[#A3A3A3] shrink-0" />
             <div>
-              <h2 className="font-semibold text-[#14122B] dark:text-white text-sm">
+              <h2 className="font-medium text-[#0A0A0A] dark:text-[#EDEDED] text-[14px]">
                 How to Use
               </h2>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+              <p className="text-[12px] text-[#525252] dark:text-[#A3A3A3]">
                 View the quick setup guide
               </p>
             </div>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-400" />
+          <ChevronRight className="w-4 h-4 text-[#737373]" />
         </Link>
 
         <Link
           href="/about"
-          className="p-4 sm:p-5 flex items-center justify-between gap-4 hover:bg-[#F5F5FF] dark:hover:bg-zinc-900/50 transition-colors"
+          className="px-4 py-3.5 min-h-[52px] flex items-center justify-between gap-4 hover:bg-[#FAFAFA] dark:hover:bg-[#171717] transition-colors"
         >
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-[#EEEEFF] dark:bg-[#25243B] text-[#3122DD] dark:text-[#A5B4FC] flex items-center justify-center shrink-0">
-              <Info className="w-5 h-5" />
-            </div>
+          <div className="flex items-center gap-3">
+            <Info className="w-4 h-4 text-[#525252] dark:text-[#A3A3A3] shrink-0" />
             <div>
-              <h2 className="font-semibold text-[#14122B] dark:text-white text-sm">
+              <h2 className="font-medium text-[#0A0A0A] dark:text-[#EDEDED] text-[14px]">
                 About
               </h2>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+              <p className="text-[12px] text-[#525252] dark:text-[#A3A3A3]">
                 App info, developer, and GitHub
               </p>
             </div>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-400" />
+          <ChevronRight className="w-4 h-4 text-[#737373]" />
         </Link>
       </div>
 
       {confirmClearOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="settings-clear-title"
           onClick={() => setConfirmClearOpen(false)}
-          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="animate-fade-slide bg-white dark:bg-[#1E2026] border border-[#DEDCFF] dark:border-zinc-800 rounded-2xl w-full max-w-sm p-5 shadow-2xl"
+            className="animate-fade-slide bg-white dark:bg-[#171717] border border-[#E5E5E5] dark:border-[#262626] rounded-lg w-full max-w-sm p-5 shadow-xl"
           >
-            <h3 className="text-lg font-semibold text-[#14122B] dark:text-white">
+            <h3
+              id="settings-clear-title"
+              className="text-[16px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED]"
+            >
               Clear all history?
             </h3>
-            <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1.5">
+            <p className="text-[13px] text-[#525252] dark:text-[#A3A3A3] mt-1.5">
               This will permanently remove all saved send records.
             </p>
             <div className="flex justify-end gap-2 mt-5">
               <button
                 type="button"
                 onClick={() => setConfirmClearOpen(false)}
-                className="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800"
+                className="px-3.5 min-h-[38px] rounded-md text-[13px] font-medium text-[#525252] dark:text-[#A3A3A3] hover:bg-[#FAFAFA] dark:hover:bg-[#262626]"
               >
                 Cancel
               </button>
@@ -151,9 +137,9 @@ export default function SettingsPage() {
                 onClick={() => {
                   clearHistory();
                   setConfirmClearOpen(false);
-                  showToast("History cleared", "info");
+                  showToast("History cleared.", "info");
                 }}
-                className="px-4 py-2 rounded-xl text-sm font-semibold bg-red-600 hover:bg-red-700 text-white"
+                className="px-4 min-h-[38px] rounded-md text-[13px] font-semibold bg-red-600 hover:bg-red-700 text-white"
               >
                 Clear All
               </button>

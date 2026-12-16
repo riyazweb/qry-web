@@ -53,7 +53,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/u/") ||
     !KNOWN_TOP_ROUTES.has(pathname);
 
-  // Ask for username at starting on "/" if not yet confirmed (or when explicitly opened)
   const showStartupUsernameModal =
     hydrated && ((pathname === "/" && !usernameConfirmed) || usernamePromptOpen);
 
@@ -61,7 +60,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     e.preventDefault();
     const cleaned = draftUser.trim();
     if (!cleaned) {
-      showToast("Please enter a username.", "error");
+      showToast("Enter a username to open its clipboard.", "error");
       return;
     }
     confirmUsername(cleaned);
@@ -69,31 +68,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F5F5FF] dark:bg-[#121316] text-[#14122B] dark:text-zinc-100 transition-colors duration-200">
-      {/* Top Header */}
-      <header className="sticky top-0 z-40 bg-white/90 dark:bg-[#1E2026]/90 backdrop-blur-lg border-b border-[#DEDCFF] dark:border-zinc-800">
-        <div className="max-w-5xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
+    <div className="min-h-screen flex flex-col bg-white dark:bg-[#0A0A0A] text-[#0A0A0A] dark:text-[#EDEDED]">
+      {/* Top Navigation Bar */}
+      <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#0A0A0A]/95 backdrop-blur-md border-b border-[#E5E5E5] dark:border-[#262626]">
+        <div className="max-w-5xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-3">
           <Link
             href="/"
-            className="flex items-center gap-2.5 group focus:outline-none min-w-0"
+            className="flex items-center gap-2.5 min-w-0 rounded-md py-1"
           >
             <img
               src="/qry-logo.png"
-              alt="QryBoard Logo"
-              className="w-10 h-10 rounded-full object-cover shadow-sm shadow-[#3122DD]/25 group-hover:scale-105 transition-transform shrink-0"
+              alt="QryBoard logo"
+              className="w-8 h-8 rounded-full object-cover shrink-0"
             />
-            <div className="leading-tight truncate">
-              <span className="font-bold text-lg tracking-tight text-[#14122B] dark:text-white">
-                Qry<span className="text-[#3122DD] dark:text-[#818CF8]">Board</span>
-              </span>
-              <p className="text-[11px] text-slate-500 dark:text-zinc-400 hidden sm:block">
-                QR Clipboard &amp; Instant Sync
-              </p>
-            </div>
+            <span className="font-semibold text-[16px] tracking-tight text-[#0A0A0A] dark:text-[#EDEDED] truncate">
+              QryBoard
+            </span>
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-1 bg-[#EEEEFF] dark:bg-zinc-900/80 p-1 rounded-xl border border-[#DEDCFF] dark:border-zinc-800">
+          <nav
+            aria-label="Primary navigation"
+            className="hidden md:flex items-center gap-1"
+          >
             {MAIN_TABS.map((tab) => {
               const Icon = tab.icon;
               const active =
@@ -102,79 +99,85 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Link
                   key={tab.href}
                   href={tab.href}
-                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                  className={`flex items-center gap-1.5 px-3 min-h-[36px] rounded-md text-[13px] font-medium transition-colors ${
                     active
-                      ? "bg-[#3122DD] text-white shadow-sm shadow-[#3122DD]/25"
-                      : "text-slate-600 dark:text-zinc-400 hover:text-[#3122DD] dark:hover:text-[#A5B4FC]"
+                      ? "bg-[#3122DD] dark:bg-[#4F46E5] text-white"
+                      : "text-[#525252] dark:text-[#A3A3A3] hover:text-[#0A0A0A] dark:hover:text-[#EDEDED] hover:bg-[#FAFAFA] dark:hover:bg-[#171717]"
                   }`}
                 >
                   <Icon className="w-4 h-4" />
-                  {tab.label}
+                  <span>{tab.label}</span>
                 </Link>
               );
             })}
           </nav>
 
-          {/* Right Actions */}
+          {/* Right Controls */}
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={openUsernamePrompt}
-              title="Switch username"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#EEEEFF] hover:bg-[#E2E0FF] dark:bg-zinc-900 dark:hover:bg-zinc-800 border border-[#DEDCFF] dark:border-zinc-700 text-xs font-semibold text-[#3122DD] dark:text-[#A5B4FC] transition-colors max-w-[125px]"
+              aria-label={
+                targetUsername
+                  ? `Switch username (${targetUsername})`
+                  : "Select username"
+              }
+              className="inline-flex items-center gap-1.5 px-2.5 min-h-[36px] rounded-md border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#171717] hover:bg-[#FAFAFA] dark:hover:bg-[#1F1F1F] text-[13px] font-medium text-[#0A0A0A] dark:text-[#EDEDED] transition-colors max-w-[150px]"
             >
-              <User className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{targetUsername || "Select username"}</span>
+              <User className="w-3.5 h-3.5 text-[#525252] dark:text-[#A3A3A3] shrink-0" />
+              <span className="font-mono truncate">
+                {targetUsername || "Select user"}
+              </span>
             </button>
 
             <Link
               href="/how-to-use"
-              className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-colors ${
+              className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 min-h-[36px] rounded-md text-[13px] font-medium transition-colors ${
                 pathname === "/how-to-use"
-                  ? "bg-[#3122DD] text-white"
-                  : "text-slate-600 dark:text-zinc-400 hover:bg-[#EEEEFF] dark:hover:bg-zinc-800 hover:text-[#3122DD] dark:hover:text-[#A5B4FC]"
+                  ? "bg-[#3122DD] dark:bg-[#4F46E5] text-white"
+                  : "text-[#525252] dark:text-[#A3A3A3] hover:text-[#0A0A0A] dark:hover:text-[#EDEDED] hover:bg-[#FAFAFA] dark:hover:bg-[#171717]"
               }`}
             >
               <HelpCircle className="w-4 h-4" />
-              How to Use
+              <span>Guide</span>
             </Link>
 
             <Link
               href="/settings"
               aria-label="Settings"
               title="Settings"
-              className={`p-2 rounded-xl border transition-all ${
+              className={`inline-flex items-center justify-center w-9 h-9 rounded-md border transition-colors ${
                 pathname === "/settings" || pathname === "/about"
-                  ? "bg-[#3122DD] text-white border-[#3122DD] shadow-sm shadow-[#3122DD]/25"
-                  : "bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 border-[#DEDCFF] dark:border-zinc-800 hover:border-[#3122DD]/50 hover:text-[#3122DD] dark:hover:text-[#A5B4FC]"
+                  ? "bg-[#3122DD] dark:bg-[#4F46E5] text-white border-[#3122DD] dark:border-[#4F46E5]"
+                  : "bg-white dark:bg-[#171717] text-[#525252] dark:text-[#A3A3A3] border-[#E5E5E5] dark:border-[#262626] hover:text-[#0A0A0A] dark:hover:text-[#EDEDED] hover:bg-[#FAFAFA] dark:hover:bg-[#1F1F1F]"
               }`}
             >
-              <Settings className="w-5 h-5" />
+              <Settings className="w-4 h-4" />
             </Link>
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 py-5 sm:py-6 pb-24 md:pb-6">
+      <main className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-20 md:pb-6">
         {children}
       </main>
 
-      {/* Subtle Developer Footer */}
-      <footer className="hidden md:block py-3 text-center text-xs text-slate-500 dark:text-zinc-400">
+      {/* Developer Footer */}
+      <footer className="hidden md:block py-3 border-t border-[#E5E5E5] dark:border-[#262626] text-center text-[12px] text-[#737373] dark:text-[#8F8F8F]">
         Developed by{" "}
         <Link
           href="/about"
-          className="font-semibold text-[#3122DD] dark:text-[#A5B4FC] hover:underline"
+          className="font-medium text-[#3122DD] dark:text-[#A5B4FC] hover:underline"
         >
           mdriyaz
         </Link>
       </footer>
 
-      {/* Mobile & Extension Bottom Navigation Tabs (Home, History, Devices) */}
+      {/* Mobile Bottom Tab Bar */}
       <nav
-        aria-label="Primary navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#1E2026]/95 backdrop-blur-lg border-t border-[#DEDCFF] dark:border-zinc-800"
+        aria-label="Mobile navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#0A0A0A]/95 backdrop-blur-md border-t border-[#E5E5E5] dark:border-[#262626]"
       >
         <div className="grid grid-cols-3 h-16 max-w-md mx-auto">
           {MAIN_TABS.map((tab) => {
@@ -185,19 +188,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={tab.href}
                 href={tab.href}
-                className={`flex flex-col items-center justify-center gap-1 text-xs font-medium transition-colors ${
+                className={`flex flex-col items-center justify-center gap-1 min-h-[44px] text-[12px] font-medium transition-colors ${
                   active
                     ? "text-[#3122DD] dark:text-[#A5B4FC]"
-                    : "text-slate-500 dark:text-zinc-400"
+                    : "text-[#525252] dark:text-[#A3A3A3]"
                 }`}
               >
-                <div
-                  className={`px-4 py-1 rounded-full transition-colors ${
-                    active ? "bg-[#3122DD] text-white" : ""
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                </div>
+                <Icon className="w-4 h-4" />
                 <span>{tab.label}</span>
               </Link>
             );
@@ -205,48 +202,62 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </nav>
 
-      {/* Startup / Switch Username Modal */}
+      {/* Startup / Switch Username Dialog */}
       {showStartupUsernameModal && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="username-dialog-title"
           onClick={() => {
-            if (usernameConfirmed) closeUsernamePrompt();
+            if (usernameConfirmed && targetUsername) closeUsernamePrompt();
           }}
-          className="fixed inset-0 z-[120] bg-[#14122B]/55 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[120] bg-black/50 flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="animate-fade-slide bg-white dark:bg-[#1E2026] border border-[#DEDCFF] dark:border-zinc-800 rounded-2xl w-full max-w-md p-6 shadow-2xl text-center"
+            className="animate-fade-slide bg-white dark:bg-[#171717] border border-[#E5E5E5] dark:border-[#262626] rounded-lg w-full max-w-sm p-6 shadow-xl"
           >
-            <img
-              src="/qry-logo.png"
-              alt="QryBoard Logo"
-              className="w-20 h-20 rounded-full mx-auto mb-3 shadow-lg shadow-[#3122DD]/25"
-            />
-            <h2 className="text-xl font-bold text-[#14122B] dark:text-white">
-              Select Your Username
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">
-              Enter or select a username to open your QR Clipboard board.
-            </p>
-
-            <form onSubmit={handleConfirmUser} className="mt-5 space-y-3 text-left">
+            <div className="flex items-center gap-3 mb-4">
+              <img
+                src="/qry-logo.png"
+                alt="QryBoard logo"
+                className="w-10 h-10 rounded-full shrink-0"
+              />
               <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-300 mb-1.5">
+                <h2
+                  id="username-dialog-title"
+                  className="text-[18px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED]"
+                >
+                  Select your username
+                </h2>
+                <p className="text-[13px] text-[#525252] dark:text-[#A3A3A3]">
+                  Clips and QR codes are scoped to this name.
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleConfirmUser} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="startup-username"
+                  className="block text-[13px] font-medium text-[#0A0A0A] dark:text-[#EDEDED] mb-1.5"
+                >
                   Username
                 </label>
                 <input
+                  id="startup-username"
                   type="text"
                   autoFocus
                   value={draftUser}
                   onChange={(e) => setDraftUser(e.target.value)}
-                  placeholder="Enter username (e.g. alex, work-pc)"
-                  className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[#F5F5FF] dark:bg-zinc-900 border border-[#DEDCFF] dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-[#3122DD] text-[#14122B] dark:text-white"
+                  placeholder="Enter username (e.g. alex, desk-pc)"
+                  className="w-full px-3 py-2 min-h-[44px] rounded-md text-base sm:text-[14px] font-mono bg-white dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#262626] text-[#0A0A0A] dark:text-[#EDEDED] placeholder:text-[#737373] dark:placeholder:text-[#8F8F8F]"
                 />
               </div>
 
               {devices.length > 0 && (
                 <div>
-                  <p className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1.5">
+                  <p className="text-[12px] font-medium text-[#525252] dark:text-[#A3A3A3] mb-1.5">
                     Saved usernames
                   </p>
                   <div className="flex flex-wrap gap-1.5">
@@ -257,9 +268,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           type="button"
                           onClick={() => {
                             confirmUsername(savedUser);
-                            showToast(`Clipboard opened for ${savedUser}`, "success");
+                            showToast(
+                              `Clipboard opened for ${savedUser}`,
+                              "success"
+                            );
                           }}
-                          className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#EEEEFF] hover:bg-[#E0DEFF] dark:bg-[#25243B] dark:hover:bg-[#312F50] text-[#3122DD] dark:text-[#A5B4FC] transition-colors"
+                          className="px-2.5 min-h-[32px] rounded-md text-[12px] font-mono font-medium border border-[#E5E5E5] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#0A0A0A] hover:border-[#3122DD] text-[#0A0A0A] dark:text-[#EDEDED] transition-colors"
                         >
                           {savedUser}
                         </button>
@@ -274,14 +288,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <button
                     type="button"
                     onClick={closeUsernamePrompt}
-                    className="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800"
+                    className="px-3.5 min-h-[40px] rounded-md text-[13px] font-medium text-[#525252] dark:text-[#A3A3A3] hover:bg-[#FAFAFA] dark:hover:bg-[#262626] transition-colors"
                   >
                     Cancel
                   </button>
                 )}
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#3122DD] hover:bg-[#2518BC] text-white shadow-sm shadow-[#3122DD]/25 transition-colors"
+                  className="px-4 min-h-[40px] rounded-md text-[13px] font-semibold bg-[#3122DD] hover:bg-[#2518BC] dark:bg-[#4F46E5] dark:hover:bg-[#4338CA] text-white transition-colors"
                 >
                   Open Clipboard
                 </button>

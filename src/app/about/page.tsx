@@ -4,69 +4,67 @@ import { ArrowLeft, ExternalLink, Github, User } from "lucide-react";
 
 export default function AboutPage() {
   return (
-    <div className="max-w-2xl mx-auto space-y-5 animate-fade-slide">
-      {/* Header */}
-      <div className="flex items-center gap-3">
+    <div className="max-w-2xl mx-auto space-y-4">
+      <div className="flex items-center gap-2.5">
         <Link
           href="/settings"
-          className="p-2 rounded-xl bg-white dark:bg-[#1E2026] border border-[#DEDCFF] dark:border-zinc-800 text-slate-600 dark:text-zinc-300 hover:text-[#3122DD] dark:hover:text-[#A5B4FC] transition-colors"
+          className="inline-flex items-center justify-center w-9 h-9 rounded-md border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#171717] text-[#525252] dark:text-[#A3A3A3] hover:text-[#0A0A0A] dark:hover:text-[#EDEDED] transition-colors"
           aria-label="Back to Settings"
         >
           <ArrowLeft className="w-4 h-4" />
         </Link>
-        <h1 className="text-2xl font-bold text-[#14122B] dark:text-white">
+        <h1 className="text-[20px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED]">
           About
         </h1>
       </div>
 
-      {/* Main Card */}
-      <div className="bg-white dark:bg-[#1E2026] border border-[#DEDCFF] dark:border-zinc-800 rounded-2xl p-6 shadow-sm text-center space-y-4">
-        <img
-          src="/qry-logo.png"
-          alt="QryBoard Logo"
-          className="w-20 h-20 rounded-full mx-auto shadow-lg shadow-[#3122DD]/25"
-        />
-
-        <div>
-          <h2 className="text-xl font-bold text-[#14122B] dark:text-white">
-            QryBoard
-          </h2>
-          <p className="text-xs font-semibold text-[#3122DD] dark:text-[#A5B4FC] mt-0.5">
-            Version 1.0
-          </p>
+      <div className="border border-[#E5E5E5] dark:border-[#262626] rounded-lg bg-white dark:bg-[#0A0A0A] divide-y divide-[#E5E5E5] dark:divide-[#262626]">
+        <div className="p-5 flex items-start gap-4">
+          <img
+            src="/qry-logo.png"
+            alt="QryBoard logo"
+            className="w-14 h-14 rounded-full shrink-0"
+          />
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-[16px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED]">
+                QryBoard
+              </h2>
+              <span className="text-[12px] font-mono tabular-nums px-1.5 py-0.5 rounded border border-[#E5E5E5] dark:border-[#262626] text-[#525252] dark:text-[#A3A3A3]">
+                Version 1.0
+              </span>
+            </div>
+            <p className="text-[13px] text-[#525252] dark:text-[#A3A3A3] mt-1.5 leading-relaxed">
+              QryBoard lets you scan a QR code or pick a Direct Target to send
+              typed, pasted, or shared text straight to your web clipboard.
+            </p>
+          </div>
         </div>
 
-        <p className="text-sm text-slate-600 dark:text-zinc-300 max-w-md mx-auto leading-relaxed">
-          QryBoard lets you scan a QR code or pick a Direct Target to send
-          typed, pasted, or shared text straight to your web clipboard.
-        </p>
-
-        <div className="pt-2 divide-y divide-[#DEDCFF] dark:divide-zinc-800 border-t border-[#DEDCFF] dark:border-zinc-800 text-left">
-          <div className="py-3.5 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2.5 text-sm font-medium text-slate-700 dark:text-zinc-300">
-              <User className="w-4 h-4 text-[#3122DD] dark:text-[#A5B4FC]" />
-              Developer
-            </div>
-            <span className="text-sm font-semibold text-[#14122B] dark:text-white">
-              mdriyaz
-            </span>
+        <div className="px-5 py-3.5 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5 text-[13px] font-medium text-[#525252] dark:text-[#A3A3A3]">
+            <User className="w-4 h-4 shrink-0" />
+            Developer
           </div>
+          <span className="text-[13px] font-mono font-semibold text-[#0A0A0A] dark:text-[#EDEDED]">
+            mdriyaz
+          </span>
+        </div>
 
-          <div className="py-3.5 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 text-sm font-medium text-slate-700 dark:text-zinc-300">
-              <Github className="w-4 h-4 text-[#3122DD] dark:text-[#A5B4FC]" />
-              GitHub Repository
-            </div>
-            <a
-              href="https://github.com/riyazweb/qry-web"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm font-medium text-[#3122DD] hover:text-[#2518BC] dark:text-[#A5B4FC] dark:hover:text-white inline-flex items-center gap-1 underline underline-offset-2 break-all"
-            >
-              https://github.com/riyazweb/qry-web
-              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-            </a>
+        <div className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 text-[13px] font-medium text-[#525252] dark:text-[#A3A3A3]">
+            <Github className="w-4 h-4 shrink-0" />
+            GitHub Repository
           </div>
+          <a
+            href="https://github.com/riyazweb/qry-web"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[13px] font-mono text-[#3122DD] dark:text-[#A5B4FC] hover:underline inline-flex items-center gap-1 break-all"
+          >
+            https://github.com/riyazweb/qry-web
+            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+          </a>
         </div>
       </div>
     </div>

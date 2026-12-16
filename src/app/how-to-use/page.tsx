@@ -44,37 +44,34 @@ function HowToUseContent() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6 animate-fade-slide">
-      <div className="bg-white dark:bg-[#1E2026] border border-[#DEDCFF] dark:border-zinc-800 rounded-2xl p-6 text-center shadow-sm">
+    <div className="max-w-2xl mx-auto space-y-5">
+      <div className="flex items-center gap-3 pb-2 border-b border-[#E5E5E5] dark:border-[#262626]">
         <img
           src="/qry-logo.png"
-          alt="QryBoard Logo"
-          className="w-16 h-16 rounded-full mx-auto mb-3 shadow-md shadow-[#3122DD]/25"
+          alt="QryBoard logo"
+          className="w-10 h-10 rounded-full shrink-0"
         />
-        <h1 className="text-2xl font-bold text-[#14122B] dark:text-white">
-          How to Use QryBoard
-        </h1>
-        <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1.5">
-          Send text from your phone to any browser in seconds.
-        </p>
+        <div>
+          <h1 className="text-[20px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED]">
+            How to Use QryBoard
+          </h1>
+          <p className="text-[13px] text-[#525252] dark:text-[#A3A3A3]">
+            Send text from your phone to any browser in seconds.
+          </p>
+        </div>
       </div>
 
-      <div className="space-y-3.5">
+      <div className="border border-[#E5E5E5] dark:border-[#262626] rounded-lg bg-white dark:bg-[#0A0A0A] divide-y divide-[#E5E5E5] dark:divide-[#262626]">
         {STEPS.map((step) => {
           const Icon = step.icon;
           return (
-            <div
-              key={step.title}
-              className="bg-white dark:bg-[#1E2026] border border-[#DEDCFF] dark:border-zinc-800 rounded-2xl p-5 flex items-start gap-4 shadow-xs"
-            >
-              <div className="w-10 h-10 rounded-xl bg-[#EEEEFF] dark:bg-[#25243B] text-[#3122DD] dark:text-[#A5B4FC] flex items-center justify-center shrink-0">
-                <Icon className="w-5 h-5" />
-              </div>
+            <div key={step.title} className="p-4 sm:p-5 flex items-start gap-3.5">
+              <Icon className="w-5 h-5 text-[#3122DD] dark:text-[#A5B4FC] shrink-0 mt-0.5" />
               <div>
-                <h2 className="font-semibold text-[#14122B] dark:text-white">
+                <h2 className="text-[14px] font-semibold text-[#0A0A0A] dark:text-[#EDEDED]">
                   {step.title}
                 </h2>
-                <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1 leading-relaxed">
+                <p className="text-[13px] text-[#525252] dark:text-[#A3A3A3] mt-1 leading-relaxed">
                   {step.description}
                 </p>
               </div>
@@ -83,20 +80,20 @@ function HowToUseContent() {
         })}
       </div>
 
-      <div className="flex items-center justify-end gap-3 pt-1">
+      <div className="flex items-center justify-end gap-2">
         {isOnboarding ? (
           <>
             <button
               type="button"
               onClick={handleFinish}
-              className="px-5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-zinc-300 hover:bg-[#EEEEFF] dark:hover:bg-zinc-800 transition-colors"
+              className="px-4 min-h-[40px] rounded-md text-[13px] font-medium text-[#525252] dark:text-[#A3A3A3] hover:bg-[#FAFAFA] dark:hover:bg-[#171717] transition-colors"
             >
               Skip
             </button>
             <button
               type="button"
               onClick={handleFinish}
-              className="px-6 py-2.5 rounded-xl text-sm font-semibold bg-[#3122DD] hover:bg-[#2518BC] text-white shadow-sm shadow-[#3122DD]/25 transition-colors"
+              className="px-5 min-h-[40px] rounded-md text-[13px] font-semibold bg-[#3122DD] hover:bg-[#2518BC] text-white transition-colors"
             >
               Get Started
             </button>
@@ -105,7 +102,7 @@ function HowToUseContent() {
           <button
             type="button"
             onClick={handleFinish}
-            className="px-6 py-2.5 rounded-xl text-sm font-semibold bg-[#3122DD] hover:bg-[#2518BC] text-white shadow-sm shadow-[#3122DD]/25 transition-colors"
+            className="px-5 min-h-[40px] rounded-md text-[13px] font-semibold bg-[#3122DD] hover:bg-[#2518BC] text-white transition-colors"
           >
             Got It
           </button>
@@ -119,7 +116,7 @@ export default function HowToUsePage() {
   return (
     <Suspense
       fallback={
-        <div className="max-w-2xl mx-auto py-12 text-center text-sm text-slate-400">
+        <div className="max-w-2xl mx-auto py-12 text-center text-[13px] text-[#737373]">
           Loading…
         </div>
       }

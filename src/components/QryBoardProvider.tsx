@@ -339,17 +339,17 @@ export function QryBoardProvider({ children }: { children: React.ReactNode }) {
       {/* Floating Toast Stack */}
       <div
         aria-live="polite"
-        className="fixed bottom-20 md:bottom-6 right-4 z-[200] flex flex-col gap-2 pointer-events-none"
+        className="fixed bottom-20 md:bottom-5 right-4 z-[200] flex flex-col gap-2 pointer-events-none"
       >
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`animate-fade-slide pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg border text-sm font-medium backdrop-blur-md transition-all ${
+            className={`animate-fade-slide pointer-events-auto px-3.5 py-2 rounded-lg shadow-md border text-[13px] font-medium transition-[transform,opacity] ${
               toast.tone === "error"
-                ? "bg-red-50/95 dark:bg-red-950/90 border-red-200 dark:border-red-800 text-red-700 dark:text-red-200"
+                ? "bg-white dark:bg-[#171717] border-red-300 dark:border-red-800 text-red-700 dark:text-red-300"
                 : toast.tone === "success"
-                ? "bg-white/95 dark:bg-[#1E2026]/95 border-[#3122DD]/30 dark:border-[#6356F5] text-[#3122DD] dark:text-[#A5B4FC]"
-                : "bg-white/95 dark:bg-[#1E2026]/95 border-[#DEDCFF] dark:border-zinc-700 text-slate-800 dark:text-zinc-100"
+                ? "bg-white dark:bg-[#171717] border-[#E5E5E5] dark:border-[#262626] text-[#0A0A0A] dark:text-[#EDEDED]"
+                : "bg-white dark:bg-[#171717] border-[#E5E5E5] dark:border-[#262626] text-[#525252] dark:text-[#A3A3A3]"
             }`}
           >
             {toast.message}
