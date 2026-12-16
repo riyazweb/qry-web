@@ -30,13 +30,13 @@ QryBoard is a three-part cross-device sharing system built for fast everyday han
   <img src="https://github.com/user-attachments/assets/19ec6cbb-dd60-42c5-a858-4263e944dead" width="30%" />
 </p>
 
-2. **Web App (`qry-web`) ** — Live clipboard board with QR pairing, built-in PDF/media/code viewer, drag-and-drop radial file converter, AI text tools, and history.
+2. **Web App (`qry-web`)** — Live clipboard board with QR pairing, built-in PDF/media/code viewer, drag-and-drop radial file converter, AI text tools, and history.
 <img width="1582" height="851" alt="image" src="https://github.com/user-attachments/assets/15c9afed-4b80-482f-b82e-5e9d4dedbf8e" />
 
 <img width="1862" height="857" alt="image" src="https://github.com/user-attachments/assets/ac29fdd0-6bb3-4508-a28e-42f7a5f66553" />
 
 
-4. **Chrome Extension** — Manifest V3 toolbar popup (`800×580` landscape) and Chrome Side Panel with one-click current tab URL sending.
+3. **Chrome Extension** — Manifest V3 toolbar popup (`800×580` landscape) and Chrome Side Panel with one-click current tab URL sending.
 <img width="1385" height="945" alt="image" src="https://github.com/user-attachments/assets/70b286b9-b878-4fb1-9368-12d9843aec1f" />
  
 <img width="1618" height="841" alt="image" src="https://github.com/user-attachments/assets/2bc41272-4e8d-4caa-b9e5-543a02289e96" />
